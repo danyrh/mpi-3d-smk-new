@@ -1,0 +1,3387 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dunia 3D Interaktif - Animasi 3 Dimensi SMK</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Nunito untuk keterbacaan optimal di PID dan gawai siswa -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Nunito"', 'sans-serif'],
+          },
+          colors: {
+            skybrand: '#0EA5E9',
+            purplebrand: '#8B5CF6',
+            amberbrand: '#F59E0B',
+            emeraldbrand: '#10B981',
+            rosebrand: '#EF4444',
+            surface: '#F8FAFC',
+          },
+          boxShadow: {
+            'card': '0 4px 0px 0px rgba(15, 23, 42, 0.08), 0 8px 20px -4px rgba(15, 23, 42, 0.06)',
+            'btn-sky': '0 4px 0px 0px #0284C7',
+            'btn-purple': '0 4px 0px 0px #6D28D9',
+            'btn-amber': '0 4px 0px 0px #D97706',
+            'btn-emerald': '0 4px 0px 0px #059669',
+            'btn-rose': '0 4px 0px 0px #DC2626',
+            'btn-slate': '0 4px 0px 0px #CBD5E1',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    /* Gaya Dasar & Scrollbar Bersih */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #F1F5F9;
+      color: #0F172A;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* Izinkan seleksi teks pada area input & refleksi */
+    input, textarea, select {
+      user-select: text;
+    }
+
+    /* Efek Tekan Tombol 3D Tactile (Ramah Sentuhan PID & HP) */
+    .btn-tactile {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+    .btn-tactile:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0px 0px rgba(0, 0, 0, 0.2) !important;
+    }
+
+    /* Custom Range Slider Ramah Sentuhan PID */
+    input[type="range"].pid-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].pid-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 4px solid currentColor;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].pid-slider::-webkit-slider-thumb:hover,
+    input[type="range"].pid-slider::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+    }
+
+    /* Animasi Halus Masuk Halaman */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-page {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Animasi Pop untuk Feedback Kuis/Game */
+    @keyframes popBounce {
+      0% { transform: scale(0.85); opacity: 0; }
+      60% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popBounce 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Canvas Container Responsif */
+    .webgl-container {
+      position: relative;
+      width: 100%;
+      touch-action: none; /* OrbitControls lancar di layar sentuh PID & HP */
+      overflow: hidden;
+    }
+    .webgl-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+
+    /* Confetti Overlay Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* Hide Scrollbar Utility */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans">
+
+  <!-- Canvas Konfeti Perayaan -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Toast / Pesan Notifikasi (Pengganti alert()) -->
+  <div id="toast-container" class="fixed top-20 right-4 left-4 md:left-auto md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- =====================================================================
+       HEADER BAR ATAS (Sticky, Terang, Kontras Tinggi, Ramah Sentuhan PID)
+  ====================================================================== -->
+  <header class="sticky top-0 z-40 bg-white border-b-2 border-slate-200 px-3 sm:px-6 h-16 sm:h-18 flex items-center justify-between shadow-sm">
+    <!-- Kiri: Identitas Media Ajar -->
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-skybrand to-purplebrand flex items-center justify-center text-white shadow-md shrink-0">
+        <!-- Ikon Kubus 3D SVG -->
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+          <line x1="12" y1="22.08" x2="12" y2="12"></line>
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="flex items-center gap-2">
+          <h1 class="font-display font-black text-base sm:text-xl text-slate-900 tracking-tight">
+            Dunia 3D Interaktif
+          </h1>
+          <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-purple-100 text-purple-700 border border-purple-200">
+            Animasi SMK
+          </span>
+        </div>
+        <p class="text-xs font-semibold text-slate-500 hidden sm:block">Konsep Ruang 3D, Anatomi Mesh, Blender 3D & Industri Kreatif</p>
+      </div>
+    </div>
+
+    <!-- Kanan: Progres Cepat, Kontrol Audio (BGM & SFX), dan Fullscreen -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Pill Progres Belajar -->
+      <div class="hidden md:flex items-center gap-2.5 bg-slate-100 border-2 border-slate-200 px-3.5 py-1.5 rounded-2xl">
+        <span class="text-xs font-extrabold text-slate-600 uppercase tracking-wider">Progres:</span>
+        <div class="w-24 h-3 bg-slate-200 rounded-full overflow-hidden">
+          <div id="header-progress-bar" class="h-full bg-emeraldbrand rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <span id="header-progress-text" class="text-xs font-black text-emerald-700">0%</span>
+      </div>
+
+      <!-- Tombol Toggle BGM (Musik Latar Ceria Web Audio API) -->
+      <button id="btn-toggle-bgm" onclick="AudioEngine.toggleBGM()" title="Putar / Jeda Musik Latar"
+        class="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs sm:text-sm bg-amber-100 text-amber-800 border-2 border-amber-300 shadow-btn-amber hover:bg-amber-200">
+        <span id="bgm-icon">🔇</span>
+        <span class="hidden sm:inline" id="bgm-label">Musik: Off</span>
+      </button>
+
+      <!-- Tombol Toggle SFX -->
+      <button id="btn-toggle-sfx" onclick="AudioEngine.toggleSFX()" title="Aktifkan / Matikan Efek Suara"
+        class="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs sm:text-sm bg-sky-100 text-sky-800 border-2 border-sky-300 shadow-btn-sky hover:bg-sky-200">
+        <span id="sfx-icon">🔊</span>
+        <span class="hidden lg:inline" id="sfx-label">SFX: On</span>
+      </button>
+
+      <!-- Tombol Full Screen di Pojok Kanan Atas -->
+      <button id="btn-fullscreen" onclick="toggleFullScreen()" title="Layar Penuh (PID / Tablet)"
+        class="btn-tactile flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs sm:text-sm bg-purplebrand text-white border-2 border-purple-700 shadow-btn-purple hover:bg-purple-600">
+        <svg id="fs-icon-expand" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <svg id="fs-icon-compress" class="w-4 h-4 sm:w-5 sm:h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="4 14 10 14 10 20"></polyline>
+          <polyline points="20 10 14 10 14 4"></polyline>
+          <line x1="14" y1="10" x2="21" y2="3"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <span class="hidden md:inline" id="fs-label">Full Screen</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       KONTAINER UTAMA: SIDEBAR KIRI (Desktop/PID) + KONTEN UTAMA KANAN
+  ====================================================================== -->
+  <div class="flex-1 flex flex-col md:flex-row max-w-[1600px] w-full mx-auto pb-20 md:pb-0">
+
+    <!-- SIDEBAR NAVIGASI KIRI (Tampil di Tablet/Desktop/PID Lanskap) -->
+    <aside class="hidden md:flex md:w-64 lg:w-72 shrink-0 bg-white border-r-2 border-slate-200 flex-col justify-between p-4 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">
+      <div class="space-y-2">
+        <div class="px-3 py-2">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Menu Pembelajaran</p>
+        </div>
+
+        <!-- Nav Item 1: Beranda -->
+        <button onclick="navigateTo('beranda')" data-nav="beranda"
+          class="nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-2xl font-extrabold text-left transition-all border-2">
+          <span class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl flex items-center justify-center text-lg bg-sky-100 text-sky-600">🏠</span>
+            <span>1. Beranda</span>
+          </span>
+          <span id="badge-nav-beranda" class="text-xs font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Mulai</span>
+        </button>
+
+        <!-- Nav Item 2: Materi -->
+        <button onclick="navigateTo('materi')" data-nav="materi"
+          class="nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-2xl font-extrabold text-left transition-all border-2">
+          <span class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl flex items-center justify-center text-lg bg-purple-100 text-purple-600">🧊</span>
+            <span>2. Materi 3D</span>
+          </span>
+          <span id="badge-nav-materi" class="text-xs font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0/4</span>
+        </button>
+
+        <!-- Sub-menu Cepat Materi di Sidebar -->
+        <div id="sidebar-materi-sub" class="pl-5 pr-1 space-y-1.5 py-1">
+          <button onclick="navigateTo('materi', 0)" data-subnav="0" class="subnav-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition-colors">
+            <span>2.1 Ruang 3D (X, Y, Z)</span>
+            <span id="sub-check-0" class="text-slate-300">●</span>
+          </button>
+          <button onclick="navigateTo('materi', 1)" data-subnav="1" class="subnav-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition-colors">
+            <span>2.2 Anatomi Mesh 3D</span>
+            <span id="sub-check-1" class="text-slate-300">●</span>
+          </button>
+          <button onclick="navigateTo('materi', 2)" data-subnav="2" class="subnav-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition-colors">
+            <span>2.3 Komparasi 2D vs 3D</span>
+            <span id="sub-check-2" class="text-slate-300">●</span>
+          </button>
+          <button onclick="navigateTo('materi', 3)" data-subnav="3" class="subnav-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition-colors">
+            <span>2.4 Industri Kreatif</span>
+            <span id="sub-check-3" class="text-slate-300">●</span>
+          </button>
+        </div>
+
+        <!-- Nav Item 3: Asesmen (10 PG + Fill in the Blank) -->
+        <button onclick="navigateTo('asesmen')" data-nav="asesmen"
+          class="nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-2xl font-extrabold text-left transition-all border-2">
+          <span class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl flex items-center justify-center text-lg bg-amber-100 text-amber-600">📋</span>
+            <span>3. Asesmen</span>
+          </span>
+          <span id="badge-nav-asesmen" class="text-xs font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">KKM 80</span>
+        </button>
+
+        <!-- Nav Item 4: Mini Game -->
+        <button onclick="navigateTo('minigame')" data-nav="minigame"
+          class="nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-2xl font-extrabold text-left transition-all border-2">
+          <span class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl flex items-center justify-center text-lg bg-fuchsia-100 text-fuchsia-600">🎮</span>
+            <span>4. Mini Game</span>
+          </span>
+          <span id="badge-nav-minigame" class="text-xs font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">2 Mode</span>
+        </button>
+
+        <!-- Nav Item 5: Refleksi -->
+        <button onclick="navigateTo('refleksi')" data-nav="refleksi"
+          class="nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-2xl font-extrabold text-left transition-all border-2">
+          <span class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl flex items-center justify-center text-lg bg-emerald-100 text-emerald-600">📝</span>
+            <span>5. Refleksi</span>
+          </span>
+          <span id="badge-nav-refleksi" class="text-xs font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Isi</span>
+        </button>
+
+        <!-- Nav Item 6: Pengembang -->
+        <button onclick="navigateTo('pengembang')" data-nav="pengembang"
+          class="nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-2xl font-extrabold text-left transition-all border-2">
+          <span class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl flex items-center justify-center text-lg bg-rose-100 text-rose-600">👨‍🏫</span>
+            <span>6. Pengembang</span>
+          </span>
+        </button>
+      </div>
+
+      <!-- Kartu Tips Interaksi PID di Bagian Bawah Sidebar -->
+      <div class="mt-6 bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5">
+        <div class="flex items-center gap-2 text-sky-800 font-extrabold text-xs mb-1">
+          <span>💡</span>
+          <span>Kontrol Layar Sentuh / PID</span>
+        </div>
+        <p class="text-xs text-sky-700 leading-relaxed font-medium">
+          Seret 1 jari/mouse pada layar 3D untuk memutar 360° (Orbit), cubit/scroll untuk Zoom, dan geser 2 jari untuk menggeser kamera (Pan).
+        </p>
+      </div>
+    </aside>
+
+    <!-- =====================================================================
+         AREA KONTEN UTAMA (Dinamis Berdasarkan Tab Aktif)
+    ====================================================================== -->
+    <main class="flex-1 p-3 sm:p-5 lg:p-7 overflow-x-hidden">
+
+      <!-- ===================================================================
+           HALAMAN 1: BERANDA
+      ==================================================================== -->
+      <section id="page-beranda" class="page-section space-y-6 animate-page">
+        <!-- Hero Banner + Viewport 3D Mini Interaktif -->
+        <div class="bg-white rounded-3xl border-2 border-slate-200 shadow-card overflow-hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-12">
+            <!-- Kolom Kiri: Pengantar & CTA -->
+            <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-br from-sky-50 via-white to-purple-50">
+              <div>
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-extrabold mb-4">
+                  <span>✨</span>
+                  <span>Konsentrasi Keahlian Animasi 3 Dimensi — SMK</span>
+                </div>
+                <h2 class="font-display font-black text-2xl sm:text-4xl text-slate-900 leading-tight mb-3">
+                  Jelajahi Konsep Dasar <span class="text-skybrand">Ruang 3 Dimensi</span> Secara Interaktif!
+                </h2>
+                <p class="text-slate-600 text-sm sm:text-base leading-relaxed font-medium mb-6">
+                  Selamat datang di media pembelajaran berbasis 3D Real-Time! Sentuh, putar, dan bedah langsung objek 3D di layar Papan Interaktif Digital (PID) maupun gawaimu untuk memahami sumbu koordinat, anatomi mesh, navigasi & transformasi Blender 3D, hingga penerapannya di industri animasi & game.
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3">
+                <button onclick="navigateTo('materi', 0)"
+                  class="btn-tactile px-6 py-4 rounded-2xl bg-skybrand hover:bg-sky-600 text-white font-display font-black text-base sm:text-lg shadow-btn-sky flex items-center gap-2.5">
+                  <span>🚀 Mulai Belajar Sekarang</span>
+                </button>
+                <button onclick="navigateTo('asesmen')"
+                  class="btn-tactile px-5 py-4 rounded-2xl bg-amberbrand hover:bg-amber-500 text-slate-950 font-display font-black text-sm sm:text-base shadow-btn-amber flex items-center gap-2">
+                  <span>📋 Buka Asesmen</span>
+                </button>
+                <button onclick="navigateTo('minigame')"
+                  class="btn-tactile px-5 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-300 font-display font-extrabold text-sm sm:text-base shadow-btn-slate flex items-center gap-2">
+                  <span>🎮 Main Mini Game</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Kolom Kanan: Thumbnail Animasi 3D Interaktif ("Dunia 3 Dimensi") -->
+            <div class="lg:col-span-5 bg-slate-900 relative min-h-[280px] sm:min-h-[340px] flex flex-col">
+              <div id="hero-3d-canvas" class="webgl-container flex-1 min-h-[280px]"></div>
+              <!-- Overlay Label Interaktif -->
+              <div class="absolute top-3 left-3 bg-slate-800/90 text-white px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-700 flex items-center gap-2 pointer-events-none">
+                <span class="w-2.5 h-2.5 rounded-full bg-emeraldbrand animate-pulse"></span>
+                <span>Viewport 3D • Orbit • Pan • Zoom</span>
+              </div>
+              <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <button onclick="triggerHeroTransformDemo('grab')" title="Simulasi Shortcut G (Move)"
+                    class="btn-tactile bg-rosebrand text-white px-2.5 py-1.5 rounded-xl text-xs font-black shadow">
+                    G: Move
+                  </button>
+                  <button onclick="triggerHeroTransformDemo('rotate')" title="Simulasi Shortcut R (Rotate)"
+                    class="btn-tactile bg-emeraldbrand text-white px-2.5 py-1.5 rounded-xl text-xs font-black shadow">
+                    R: Rotate
+                  </button>
+                  <button onclick="triggerHeroTransformDemo('scale')" title="Simulasi Shortcut S (Scale)"
+                    class="btn-tactile bg-skybrand text-white px-2.5 py-1.5 rounded-xl text-xs font-black shadow">
+                    S: Scale
+                  </button>
+                </div>
+                <button onclick="resetHeroCamera()" class="btn-tactile bg-amberbrand text-slate-950 px-3 py-1.5 rounded-xl text-xs font-black shadow">
+                  Reset
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================================================================
+             TUJUAN PEMBELAJARAN LENGKAP (KOGNITIF, PSIKOMOTORIK & KONSEP 3D)
+        ================================================================== -->
+        <div class="bg-white rounded-3xl border-2 border-slate-200 shadow-card p-5 sm:p-7 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-slate-100 pb-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-extrabold uppercase tracking-wider mb-1.5">
+                <span>🎓</span>
+                <span>Capaian Kompetensi & Tujuan Pembelajaran</span>
+              </span>
+              <h3 class="font-display font-black text-xl sm:text-2xl text-slate-900">
+                Target Kompetensi yang Akan Dicapai Siswa
+              </h3>
+            </div>
+            <div class="px-3.5 py-2 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-emerald-900 text-xs font-extrabold self-start sm:self-center">
+              🏆 Kriteria Ketuntasan Minimal (KKM): 80%
+            </div>
+          </div>
+
+          <!-- 3 Kartu Utama Ranah Kognitif, Psikomotorik Navigasi, Psikomotorik Transformasi -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Kartu 1: Kognitif -->
+            <div class="rounded-2xl bg-gradient-to-br from-purple-50 to-white border-2 border-purple-200 p-5 flex flex-col justify-between shadow-sm">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="px-3 py-1 rounded-xl bg-purplebrand text-white font-display font-black text-xs uppercase tracking-wider">
+                    Kognitif (UI Blender 3D)
+                  </span>
+                  <span class="text-2xl">🧠</span>
+                </div>
+                <h4 class="font-display font-black text-base sm:text-lg text-purple-950 mb-2">
+                  Antarmuka Utama Blender 3D
+                </h4>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+                  Peserta didik dapat menjelaskan fungsi komponen utama <strong>User Interface Blender 3D</strong> (<em>Viewport, Outliner, Properties</em>) dengan benar.
+                </p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-purple-100 flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800 text-[11px] font-extrabold">3D Viewport</span>
+                <span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800 text-[11px] font-extrabold">Outliner</span>
+                <span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800 text-[11px] font-extrabold">Properties</span>
+              </div>
+            </div>
+
+            <!-- Kartu 2: Psikomotorik (Navigasi) -->
+            <div class="rounded-2xl bg-gradient-to-br from-sky-50 to-white border-2 border-sky-200 p-5 flex flex-col justify-between shadow-sm">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="px-3 py-1 rounded-xl bg-skybrand text-white font-display font-black text-xs uppercase tracking-wider">
+                    Psikomotorik (Navigasi)
+                  </span>
+                  <span class="text-2xl">🧭</span>
+                </div>
+                <h4 class="font-display font-black text-base sm:text-lg text-sky-950 mb-2">
+                  Navigasi Ruang 3 Dimensi
+                </h4>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+                  Peserta didik mampu mengoperasikan fitur navigasi ruang (<strong>Orbit, Pan, Zoom</strong>) menggunakan mouse dan keyboard dengan lancar.
+                </p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-sky-100 flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 text-[11px] font-extrabold">🔄 Orbit (MMB)</span>
+                <span class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 text-[11px] font-extrabold">✋ Pan (Shift+MMB)</span>
+                <span class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 text-[11px] font-extrabold">🔍 Zoom (Scroll)</span>
+              </div>
+            </div>
+
+            <!-- Kartu 3: Psikomotorik (Transformasi) -->
+            <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-white border-2 border-amber-200 p-5 flex flex-col justify-between shadow-sm">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="px-3 py-1 rounded-xl bg-amberbrand text-slate-950 font-display font-black text-xs uppercase tracking-wider">
+                    Psikomotorik (Transformasi)
+                  </span>
+                  <span class="text-2xl">⚡</span>
+                </div>
+                <h4 class="font-display font-black text-base sm:text-lg text-amber-950 mb-2">
+                  Transformasi Objek Dasar
+                </h4>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+                  Peserta didik mampu melakukan transformasi objek dasar (<strong>Move, Rotate, Scale</strong>) menggunakan fungsi shortcut (<strong>G, R, S</strong>) secara presisi.
+                </p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-amber-100 flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 text-[11px] font-black">G : Grab / Move</span>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-black">R : Rotate</span>
+                <span class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 text-[11px] font-black">S : Scale</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Tujuan Pembelajaran Dasar Ruang 3D, 2D vs 3D, Mesh & Industri Kreatif -->
+          <div class="bg-slate-50 rounded-2xl border-2 border-slate-200 p-4">
+            <p class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
+              📌 Tujuan Pembelajaran Konsep Dasar 3D & Industri Kreatif:
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="flex items-start gap-2.5 bg-white p-3.5 rounded-xl border border-slate-200">
+                <span class="w-7 h-7 rounded-lg bg-rosebrand text-white font-display font-black text-xs flex items-center justify-center shrink-0">1</span>
+                <p class="text-xs text-slate-700 font-semibold leading-relaxed">Memahami konsep dasar ruang 3 dimensi (sumbu <strong>X, Y, Z</strong> dan volume).</p>
+              </div>
+              <div class="flex items-start gap-2.5 bg-white p-3.5 rounded-xl border border-slate-200">
+                <span class="w-7 h-7 rounded-lg bg-skybrand text-white font-display font-black text-xs flex items-center justify-center shrink-0">2</span>
+                <p class="text-xs text-slate-700 font-semibold leading-relaxed">Membedakan karakteristik objek <strong>2D (bidang datar)</strong> dengan objek <strong>3D (bervolume)</strong> secara tepat.</p>
+              </div>
+              <div class="flex items-start gap-2.5 bg-white p-3.5 rounded-xl border border-slate-200">
+                <span class="w-7 h-7 rounded-lg bg-purplebrand text-white font-display font-black text-xs flex items-center justify-center shrink-0">3</span>
+                <p class="text-xs text-slate-700 font-semibold leading-relaxed">Mengidentifikasi elemen pembentuk objek 3D (<strong>Vertex, Edge, Face</strong>).</p>
+              </div>
+              <div class="flex items-start gap-2.5 bg-white p-3.5 rounded-xl border border-slate-200">
+                <span class="w-7 h-7 rounded-lg bg-emeraldbrand text-white font-display font-black text-xs flex items-center justify-center shrink-0">4</span>
+                <p class="text-xs text-slate-700 font-semibold leading-relaxed">Menjelaskan implementasi objek 3D dalam industri kreatif (<strong>animasi, game, arsitektur, VR</strong>) & kehidupan sehari-hari.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kartu Pengantar Materi (Akses Cepat ke 4 Topik Eksplorasi) -->
+        <div class="bg-white rounded-3xl border-2 border-slate-200 shadow-card p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-black text-lg sm:text-xl text-slate-900 flex items-center gap-2">
+              <span>🧭</span>
+              <span>Peta Eksplorasi Materi Interaktif</span>
+            </h3>
+            <span class="text-xs font-bold text-slate-500 hidden sm:inline">Klik kartu untuk membuka simulasi 3D</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <button onclick="navigateTo('materi', 0)" class="btn-tactile text-left p-4 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 transition-all">
+              <div class="text-2xl mb-2">📐</div>
+              <h4 class="font-display font-black text-sm text-rose-950">1. Ruang 3D (X, Y, Z)</h4>
+              <p class="text-xs text-rose-800 mt-1 font-medium">Ubah skala P × L × T dan amati perhitungan volume secara langsung.</p>
+            </button>
+
+            <button onclick="navigateTo('materi', 1)" class="btn-tactile text-left p-4 rounded-2xl bg-purple-50 hover:bg-purple-100 border-2 border-purple-200 transition-all">
+              <div class="text-2xl mb-2">🕸️</div>
+              <h4 class="font-display font-black text-sm text-purple-950">2. Anatomi Mesh 3D</h4>
+              <p class="text-xs text-purple-800 mt-1 font-medium">Bedah titik Vertex, garis Edge, dan bidang Face pada bangun 3D.</p>
+            </button>
+
+            <button onclick="navigateTo('materi', 2)" class="btn-tactile text-left p-4 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 transition-all">
+              <div class="text-2xl mb-2">🔄</div>
+              <h4 class="font-display font-black text-sm text-amber-950">3. Komparasi 2D vs 3D</h4>
+              <p class="text-xs text-amber-800 mt-1 font-medium">Toggle transisi objek datar 2D menjadi bangun bervolume 3D.</p>
+            </button>
+
+            <button onclick="navigateTo('materi', 3)" class="btn-tactile text-left p-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 transition-all">
+              <div class="text-2xl mb-2">🎬</div>
+              <h4 class="font-display font-black text-sm text-emerald-950">4. Industri Kreatif</h4>
+              <p class="text-xs text-emerald-800 mt-1 font-medium">Eksplorasi penerapan 3D pada film animasi, game, arsitektur & VR.</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dashboard Progress Belajar Siswa -->
+        <div class="bg-white rounded-3xl border-2 border-slate-200 shadow-card p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+            <div>
+              <h3 class="font-display font-black text-lg sm:text-xl text-slate-900 flex items-center gap-2">
+                <span>📊</span>
+                <span>Dashboard Progres Belajar Peserta Didik</span>
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-500 font-medium">Target Capaian Ketuntasan Minimal (KKM): <strong class="text-emerald-600">80%</strong></p>
+            </div>
+            <div id="mastery-status-pill" class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 border-2 border-amber-300 text-amber-800 font-extrabold text-xs sm:text-sm self-start sm:self-auto">
+              <span>⏳ Status: Dalam Proses Belajar</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Stat 1: Materi Selesai -->
+            <div class="bg-purple-50 border-2 border-purple-200 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold uppercase text-purple-700">Eksplorasi Materi</span>
+                <span class="text-xl">📚</span>
+              </div>
+              <div class="font-display font-black text-2xl sm:text-3xl text-purple-900" id="dash-materi-count">0 / 4</div>
+              <div class="w-full h-2.5 bg-purple-200 rounded-full mt-2 overflow-hidden">
+                <div id="dash-materi-bar" class="h-full bg-purplebrand rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Stat 2: Skor Asesmen Tertinggi -->
+            <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold uppercase text-sky-700">Skor Asesmen (KKM 80)</span>
+                <span class="text-xl">🏆</span>
+              </div>
+              <div class="font-display font-black text-2xl sm:text-3xl text-sky-900" id="dash-quiz-score">Belum Ada</div>
+              <p class="text-xs font-semibold text-sky-700 mt-1" id="dash-quiz-note">10 Soal PG & Fill in the Blank</p>
+            </div>
+
+            <!-- Stat 3: Skor Mini Game -->
+            <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold uppercase text-amber-700">Skor Mini Game</span>
+                <span class="text-xl">⚡</span>
+              </div>
+              <div class="font-display font-black text-2xl sm:text-3xl text-amber-900" id="dash-game-score">0 Poin</div>
+              <p class="text-xs font-semibold text-amber-700 mt-1" id="dash-game-note">Klasifikasi 2D/3D & Shortcut G-R-S</p>
+            </div>
+
+            <!-- Stat 4: Refleksi Diri -->
+            <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold uppercase text-emerald-700">Refleksi Diri</span>
+                <span class="text-xl">📝</span>
+              </div>
+              <div class="font-display font-black text-2xl sm:text-3xl text-emerald-900" id="dash-refleksi-status">Belum Diisi</div>
+              <p class="text-xs font-semibold text-emerald-700 mt-1">Catatan Pemahaman Siswa</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tujuan Pembelajaran & Topik Pencapaian Utama Blender 3D (Kognitif & Psikomotorik) -->
+        <div class="bg-gradient-to-br from-purple-50 via-white to-sky-50 rounded-3xl border-2 border-purple-200 shadow-card p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-extrabold mb-1.5">
+                <span>🧩 Topik Pencapaian Kompetensi Blender 3D</span>
+              </span>
+              <h3 class="font-display font-black text-lg sm:text-2xl text-slate-900">
+                Target Kompetensi Kognitif & Psikomotorik Siswa-Siswi
+              </h3>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-xl bg-white border-2 border-purple-200 text-purple-800 font-extrabold text-xs self-start sm:self-auto">
+              Fokus Praktik PID & Workstation
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Kognitif: UI Blender 3D -->
+            <div class="bg-white rounded-2xl border-2 border-sky-200 p-4 sm:p-5 flex flex-col justify-between shadow-sm">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-black uppercase">Kognitif</span>
+                  <span class="text-2xl">🖥️</span>
+                </div>
+                <h4 class="font-display font-black text-base text-slate-900 mb-1.5">Komponen User Interface Blender 3D</h4>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Peserta didik dapat menjelaskan fungsi komponen utama User Interface Blender 3D (<strong>Viewport</strong>, <strong>Outliner</strong>, <strong>Properties</strong>) dengan benar.
+                </p>
+              </div>
+              <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-extrabold">3D Viewport</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-extrabold">Outliner</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-extrabold">Properties</span>
+              </div>
+            </div>
+
+            <!-- Psikomotorik: Navigasi -->
+            <div class="bg-white rounded-2xl border-2 border-emerald-200 p-4 sm:p-5 flex flex-col justify-between shadow-sm">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black uppercase">Psikomotorik • Navigasi</span>
+                  <span class="text-2xl">🖱️</span>
+                </div>
+                <h4 class="font-display font-black text-base text-slate-900 mb-1.5">Operasi Navigasi Ruang 3D</h4>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Peserta didik mampu mengoperasikan fitur navigasi ruang (<strong>Orbit</strong>, <strong>Pan</strong>, <strong>Zoom</strong>) menggunakan mouse dan keyboard dengan lancar.
+                </p>
+              </div>
+              <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-[11px] font-extrabold">Orbit (MMB)</span>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-[11px] font-extrabold">Pan (Shift+MMB)</span>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-[11px] font-extrabold">Zoom (Scroll)</span>
+              </div>
+            </div>
+
+            <!-- Psikomotorik: Transformasi -->
+            <div class="bg-white rounded-2xl border-2 border-amber-200 p-4 sm:p-5 flex flex-col justify-between shadow-sm">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black uppercase">Psikomotorik • Transformasi</span>
+                  <span class="text-2xl">⌨️</span>
+                </div>
+                <h4 class="font-display font-black text-base text-slate-900 mb-1.5">Transformasi Dasar Shortcut (G, R, S)</h4>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Peserta didik mampu melakukan transformasi objek dasar (<strong>Move</strong>, <strong>Rotate</strong>, <strong>Scale</strong>) menggunakan fungsi shortcut (<strong>G, R, S</strong>) secara presisi.
+                </p>
+              </div>
+              <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-[11px] font-black">G = Grab/Move</span>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-[11px] font-black">R = Rotate</span>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-[11px] font-black">S = Scale</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           HALAMAN 2: MATERI INTERAKTIF (4 SUB-MATERI + VIEWPORT 3D REAL-TIME)
+      ==================================================================== -->
+      <section id="page-materi" class="page-section hidden space-y-5 animate-page">
+
+        <!-- Stepper / Tab Navigasi 4 Sub-Materi (Ramah Sentuhan PID & HP) -->
+        <div class="bg-white rounded-2xl border-2 border-slate-200 p-2 shadow-sm flex overflow-x-auto no-scrollbar gap-2">
+          <button onclick="switchMateriTab(0)" id="materi-tab-0"
+            class="materi-tab-btn btn-tactile flex-1 min-w-[140px] py-3 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 border-2 transition-all">
+            <span>📐</span>
+            <span>1. Ruang 3D (XYZ)</span>
+            <span id="tab-done-0" class="hidden text-emerald-600">✔</span>
+          </button>
+
+          <button onclick="switchMateriTab(1)" id="materi-tab-1"
+            class="materi-tab-btn btn-tactile flex-1 min-w-[140px] py-3 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 border-2 transition-all">
+            <span>🕸️</span>
+            <span>2. Anatomi Mesh</span>
+            <span id="tab-done-1" class="hidden text-emerald-600">✔</span>
+          </button>
+
+          <button onclick="switchMateriTab(2)" id="materi-tab-2"
+            class="materi-tab-btn btn-tactile flex-1 min-w-[140px] py-3 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 border-2 transition-all">
+            <span>🔄</span>
+            <span>3. 2D vs 3D</span>
+            <span id="tab-done-2" class="hidden text-emerald-600">✔</span>
+          </button>
+
+          <button onclick="switchMateriTab(3)" id="materi-tab-3"
+            class="materi-tab-btn btn-tactile flex-1 min-w-[140px] py-3 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 border-2 transition-all">
+            <span>🎬</span>
+            <span>4. Industri Kreatif</span>
+            <span id="tab-done-3" class="hidden text-emerald-600">✔</span>
+          </button>
+        </div>
+
+        <!-- Layout Split: Pada HP Potret Viewport 3D di atas (order-1), Penjelasan di bawah (order-2). Pada Desktop/PID berdampingan -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+          <!-- PANEL KANAN / ATAS DI HP: VIEWPORT 3D INTERAKTIF THREE.JS -->
+          <div class="order-1 lg:order-2 lg:col-span-7 bg-white rounded-3xl border-2 border-slate-200 shadow-card overflow-hidden flex flex-col">
+            <!-- Toolbar Atas Viewport -->
+            <div class="bg-slate-900 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-rosebrand"></span>
+                <span class="w-3 h-3 rounded-full bg-amberbrand"></span>
+                <span class="w-3 h-3 rounded-full bg-emeraldbrand"></span>
+                <span id="viewport-title" class="ml-1 font-display font-extrabold text-xs sm:text-sm text-sky-300">
+                  Simulasi Koordinat Ruang 3D
+                </span>
+              </div>
+
+              <!-- Preset Kamera Cepat untuk PID -->
+              <div class="flex items-center gap-1.5">
+                <button onclick="setMateriCameraPreset('perspective')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-600">3D Persp</button>
+                <button onclick="setMateriCameraPreset('front')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-600">Depan (XY)</button>
+                <button onclick="setMateriCameraPreset('top')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-600">Atas (XZ)</button>
+                <button onclick="toggleMateriAutoRotate()" id="btn-autorotate" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-bold">Putar: On</button>
+              </div>
+            </div>
+
+            <!-- Canvas WebGL 3D -->
+            <div class="relative bg-slate-950">
+              <div id="materi-3d-canvas" class="webgl-container h-[300px] sm:h-[380px] lg:h-[430px]"></div>
+
+              <!-- Legenda Sumbu Mengambang -->
+              <div id="axis-legend-overlay" class="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none">
+                <span class="px-2.5 py-1 rounded-lg bg-rose-600/95 text-white text-xs font-black shadow">X : Lebar (Merah)</span>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-600/95 text-white text-xs font-black shadow">Y : Tinggi (Hijau)</span>
+                <span class="px-2.5 py-1 rounded-lg bg-sky-600/95 text-white text-xs font-black shadow">Z : Kedalaman (Biru)</span>
+              </div>
+
+              <!-- Petunjuk Sentuhan -->
+              <div class="absolute bottom-3 right-3 bg-slate-900/85 text-slate-200 px-3 py-1 rounded-xl text-[11px] font-bold border border-slate-700 pointer-events-none">
+                👆 Seret 360° • Cubit/Scroll Zoom
+              </div>
+            </div>
+
+            <!-- PANEL KONTROL INTERAKTIF DI BAWAH CANVAS (Ramah Sentuhan PID) -->
+            <div class="p-4 sm:p-5 bg-slate-50 border-t-2 border-slate-200">
+
+              <!-- KONTROL SUB-MATERI 0: SLIDER DIMENSI X, Y, Z & VOLUME -->
+              <div id="ctrl-sub-0" class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-display font-black text-sm sm:text-base text-slate-800">🎛️ Ubah Ukuran Dimensi Objek (Satuan Unit):</span>
+                  <div class="px-3.5 py-1.5 rounded-xl bg-purple-100 border-2 border-purple-300 text-purple-900 font-display font-black text-sm">
+                    Volume = <span id="vol-formula">2 × 2 × 2</span> = <span id="vol-result" class="text-purplebrand text-base">8</span> unit³
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <!-- Slider X -->
+                  <div class="bg-white p-3 rounded-2xl border-2 border-rose-200">
+                    <div class="flex justify-between text-xs font-black text-rose-600 mb-1.5">
+                      <span>Sumbu X (Lebar)</span>
+                      <span id="val-scale-x">2.0</span>
+                    </div>
+                    <input type="range" id="slider-x" min="0.5" max="4" step="0.5" value="2" oninput="updateBoxDimensions()"
+                      class="pid-slider w-full bg-rose-200 text-rose-600" />
+                  </div>
+
+                  <!-- Slider Y -->
+                  <div class="bg-white p-3 rounded-2xl border-2 border-emerald-200">
+                    <div class="flex justify-between text-xs font-black text-emerald-600 mb-1.5">
+                      <span>Sumbu Y (Tinggi)</span>
+                      <span id="val-scale-y">2.0</span>
+                    </div>
+                    <input type="range" id="slider-y" min="0.5" max="4" step="0.5" value="2" oninput="updateBoxDimensions()"
+                      class="pid-slider w-full bg-emerald-200 text-emerald-600" />
+                  </div>
+
+                  <!-- Slider Z -->
+                  <div class="bg-white p-3 rounded-2xl border-2 border-sky-200">
+                    <div class="flex justify-between text-xs font-black text-sky-600 mb-1.5">
+                      <span>Sumbu Z (Kedalaman)</span>
+                      <span id="val-scale-z">2.0</span>
+                    </div>
+                    <input type="range" id="slider-z" min="0.5" max="4" step="0.5" value="2" oninput="updateBoxDimensions()"
+                      class="pid-slider w-full bg-sky-200 text-sky-600" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- KONTROL SUB-MATERI 1: ANATOMI MESH 3D (VERTEX, EDGE, FACE) -->
+              <div id="ctrl-sub-1" class="hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-display font-black text-sm text-slate-800">1. Pilih Bentuk Primitif 3D:</span>
+                  <div class="flex gap-2">
+                    <button onclick="setAnatomyShape('cube')" id="shape-btn-cube" class="btn-tactile px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 bg-purplebrand text-white border-purple-700">Kubus</button>
+                    <button onclick="setAnatomyShape('pyramid')" id="shape-btn-pyramid" class="btn-tactile px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 bg-white text-slate-700 border-slate-300">Piramida</button>
+                    <button onclick="setAnatomyShape('prism')" id="shape-btn-prism" class="btn-tactile px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 bg-white text-slate-700 border-slate-300">Prisma Segitiga</button>
+                  </div>
+                </div>
+
+                <div>
+                  <span class="font-display font-black text-sm text-slate-800 block mb-2">2. Sentuh untuk Menyorot Komponen Mesh:</span>
+                  <div class="grid grid-cols-3 gap-2.5">
+                    <button onclick="toggleMeshComponent('vertex')" id="toggle-vertex"
+                      class="btn-tactile p-3 rounded-2xl border-2 font-extrabold text-xs sm:text-sm flex flex-col items-center gap-1 bg-rose-500 text-white border-rose-700 shadow-btn-rose">
+                      <span>🔴 Vertex (Titik)</span>
+                      <span id="count-vertex" class="text-lg font-display font-black">8</span>
+                    </button>
+
+                    <button onclick="toggleMeshComponent('edge')" id="toggle-edge"
+                      class="btn-tactile p-3 rounded-2xl border-2 font-extrabold text-xs sm:text-sm flex flex-col items-center gap-1 bg-amber-400 text-slate-950 border-amber-600 shadow-btn-amber">
+                      <span>📏 Edge (Rusuk)</span>
+                      <span id="count-edge" class="text-lg font-display font-black">12</span>
+                    </button>
+
+                    <button onclick="toggleMeshComponent('face')" id="toggle-face"
+                      class="btn-tactile p-3 rounded-2xl border-2 font-extrabold text-xs sm:text-sm flex flex-col items-center gap-1 bg-sky-500 text-white border-sky-700 shadow-btn-sky">
+                      <span>🟦 Face (Sisi)</span>
+                      <span id="count-face" class="text-lg font-display font-black">6</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- KONTROL SUB-MATERI 2: TOGGLE INTERAKTIF 2D VS 3D -->
+              <div id="ctrl-sub-2" class="hidden space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-display font-black text-sm text-slate-800">Uji Transformasi Dimensi:</span>
+                  <div class="flex gap-1.5">
+                    <button onclick="setCompareShape('square')" id="cmp-shape-square" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 bg-skybrand text-white border-sky-700">Persegi → Kubus</button>
+                    <button onclick="setCompareShape('circle')" id="cmp-shape-circle" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 bg-white text-slate-700 border-slate-300">Lingkaran → Silinder</button>
+                    <button onclick="setCompareShape('triangle')" id="cmp-shape-triangle" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 bg-white text-slate-700 border-slate-300">Segitiga → Piramida</button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <button onclick="setDimensionMode('2D')" id="btn-mode-2d"
+                    class="btn-tactile py-3.5 px-4 rounded-2xl font-display font-black text-sm sm:text-base border-2 flex items-center justify-center gap-2 bg-white text-slate-700 border-slate-300">
+                    <span>📄 Mode 2D (Datar)</span>
+                  </button>
+                  <button onclick="setDimensionMode('3D')" id="btn-mode-3d"
+                    class="btn-tactile py-3.5 px-4 rounded-2xl font-display font-black text-sm sm:text-base border-2 flex items-center justify-center gap-2 bg-emeraldbrand text-white border-emerald-700 shadow-btn-emerald">
+                    <span>🧊 Mode 3D (Bervolume)</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- KONTROL SUB-MATERI 3: IMPLEMENTASI INDUSTRI KREATIF -->
+              <div id="ctrl-sub-3" class="hidden space-y-2.5">
+                <span class="font-display font-black text-sm text-slate-800 block">Pilih Simulasi Showcase 3D Industri:</span>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button onclick="setIndustryShowcase('animation')" id="ind-btn-animation"
+                    class="btn-tactile p-2.5 rounded-xl font-extrabold text-xs border-2 bg-purplebrand text-white border-purple-700">
+                    🎬 Film Animasi
+                  </button>
+                  <button onclick="setIndustryShowcase('game')" id="ind-btn-game"
+                    class="btn-tactile p-2.5 rounded-xl font-extrabold text-xs border-2 bg-white text-slate-700 border-slate-300">
+                    🎮 Video Game
+                  </button>
+                  <button onclick="setIndustryShowcase('architecture')" id="ind-btn-architecture"
+                    class="btn-tactile p-2.5 rounded-xl font-extrabold text-xs border-2 bg-white text-slate-700 border-slate-300">
+                    🏛️ Arsitektur
+                  </button>
+                  <button onclick="setIndustryShowcase('vr')" id="ind-btn-vr"
+                    class="btn-tactile p-2.5 rounded-xl font-extrabold text-xs border-2 bg-white text-slate-700 border-slate-300">
+                    🥽 AR / VR
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- PANEL KIRI / BAWAH DI HP: KONTEN PENJELASAN MATERI -->
+          <div class="order-2 lg:order-1 lg:col-span-5 bg-white rounded-3xl border-2 border-slate-200 shadow-card p-5 sm:p-6 space-y-5">
+
+            <!-- KONTEN SUB-MATERI 0: PENGENALAN RUANG 3 DIMENSI -->
+            <div id="content-sub-0" class="space-y-4">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold">
+                <span>Materi 1 dari 4</span>
+              </div>
+              <h3 class="font-display font-black text-xl sm:text-2xl text-slate-900">
+                Pengenalan Ruang 3 Dimensi (3D)
+              </h3>
+              <p class="text-sm text-slate-600 leading-relaxed">
+                Dalam dunia animasi 3D (seperti di software <em>Blender 3D</em> pada area <strong>3D Viewport</strong>), setiap objek berada di dalam ruang virtual yang memiliki <strong>tiga ukuran utama</strong>: Panjang/Lebar, Tinggi, dan Kedalaman.
+              </p>
+
+              <!-- 3 Kartu Sumbu Koordinat -->
+              <div class="space-y-2.5">
+                <div class="p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-200 flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-rosebrand text-white font-display font-black text-lg flex items-center justify-center shrink-0">X</div>
+                  <div>
+                    <h4 class="font-extrabold text-rose-900 text-sm">Sumbu X — Merah (Horizontal / Lebar)</h4>
+                    <p class="text-xs text-rose-700">Mengatur posisi & ukuran ke arah <strong>Kanan (+)</strong> dan <strong>Kiri (-)</strong>.</p>
+                  </div>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-emeraldbrand text-white font-display font-black text-lg flex items-center justify-center shrink-0">Y</div>
+                  <div>
+                    <h4 class="font-extrabold text-emerald-900 text-sm">Sumbu Y — Hijau (Vertikal / Tinggi)</h4>
+                    <p class="text-xs text-emerald-700">Mengatur posisi & ukuran ke arah <strong>Atas (+)</strong> dan <strong>Bawah (-)</strong>.</p>
+                  </div>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-200 flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-skybrand text-white font-display font-black text-lg flex items-center justify-center shrink-0">Z</div>
+                  <div>
+                    <h4 class="font-extrabold text-sky-900 text-sm">Sumbu Z — Biru (Depth / Kedalaman)</h4>
+                    <p class="text-xs text-sky-700">Mengatur posisi & ketebalan ke arah <strong>Depan (+)</strong> dan <strong>Belakang (-)</strong>.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200">
+                <h4 class="font-extrabold text-amber-900 text-sm mb-1">💡 Konsep Volume Ruang</h4>
+                <p class="text-xs text-amber-800 leading-relaxed">
+                  Karena memiliki ketiga sumbu tersebut, objek 3D menempati ruang dan memiliki <strong>Volume (Isi) = Panjang (X) × Tinggi (Y) × Kedalaman (Z)</strong>. Coba geser slider X, Y, Z pada simulasi 3D!
+                </p>
+              </div>
+            </div>
+
+            <!-- KONTEN SUB-MATERI 1: ANATOMI MESH 3D -->
+            <div id="content-sub-1" class="hidden space-y-4">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-extrabold">
+                <span>Materi 2 dari 4</span>
+              </div>
+              <h3 class="font-display font-black text-xl sm:text-2xl text-slate-900">
+                Anatomi Mesh 3D (Vertex, Edge, Face)
+              </h3>
+              <p class="text-sm text-slate-600 leading-relaxed">
+                Objek 3D yang tersusun dari jaringan poligon disebut <strong>3D Mesh</strong>. Seorang <em>3D Modeler</em> membentuk karakter atau properti (memanfaatkan shortcut <strong>G</strong> Move, <strong>R</strong> Rotate, <strong>S</strong> Scale) dengan memanipulasi 3 elemen utama:
+              </p>
+
+              <div class="space-y-3">
+                <div class="p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-200">
+                  <div class="flex items-center gap-2 font-extrabold text-rose-900 text-sm mb-1">
+                    <span>🔴</span>
+                    <span>1. Vertex (Titik Sudut)</span>
+                  </div>
+                  <p class="text-xs text-rose-800 leading-relaxed">
+                    Elemen terkecil berupa satu titik koordinat (X, Y, Z) di dalam ruang 3D. Vertex menjadi titik pertemuan sudut-sudut objek.
+                  </p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-200">
+                  <div class="flex items-center gap-2 font-extrabold text-amber-900 text-sm mb-1">
+                    <span>📏</span>
+                    <span>2. Edge (Garis Rusuk)</span>
+                  </div>
+                  <p class="text-xs text-amber-800 leading-relaxed">
+                    Garis lurus yang menghubungkan <strong>dua buah Vertex</strong>. Kumpulan edge membentuk kerangka kawat (<em>wireframe</em>) suatu model 3D.
+                  </p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-200">
+                  <div class="flex items-center gap-2 font-extrabold text-sky-900 text-sm mb-1">
+                    <span>🟦</span>
+                    <span>3. Face / Poligon (Bidang Permukaan)</span>
+                  </div>
+                  <p class="text-xs text-sky-800 leading-relaxed">
+                    Bidang permukaan tertutup yang dibentuk oleh minimal <strong>3 Edge</strong> (segitiga/Tris) atau <strong>4 Edge</strong> (segiempat/Quads). Face-lah yang diberi warna, tekstur, dan memantulkan cahaya saat rendering.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- KONTEN SUB-MATERI 2: PERBANDINGAN 2D VS 3D -->
+            <div id="content-sub-2" class="hidden space-y-4">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
+                <span>Materi 3 dari 4</span>
+              </div>
+              <h3 class="font-display font-black text-xl sm:text-2xl text-slate-900">
+                Perbandingan Objek 2D vs 3D
+              </h3>
+              <p class="text-sm text-slate-600 leading-relaxed">
+                Tekan tombol <strong>Mode 2D (Datar)</strong> dan <strong>Mode 3D (Bervolume)</strong> pada panel simulasi, lalu putar kamera (Orbit) untuk melihat perbedaan ketebalan sumbu Z!
+              </p>
+
+              <!-- Tabel Perbandingan Karakteristik -->
+              <div class="overflow-hidden rounded-2xl border-2 border-slate-200">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr class="bg-slate-800 text-white">
+                      <th class="p-3 font-extrabold">Aspek</th>
+                      <th class="p-3 font-extrabold text-amber-300">Objek 2D (Datar)</th>
+                      <th class="p-3 font-extrabold text-sky-300">Objek 3D (Ruang)</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200 bg-white">
+                    <tr>
+                      <td class="p-2.5 font-bold text-slate-800">Sumbu</td>
+                      <td class="p-2.5 text-slate-600">2 Sumbu (X & Y)</td>
+                      <td class="p-2.5 text-slate-800 font-semibold">3 Sumbu (X, Y, & Z)</td>
+                    </tr>
+                    <tr class="bg-slate-50">
+                      <td class="p-2.5 font-bold text-slate-800">Bentuk</td>
+                      <td class="p-2.5 text-slate-600">Bidang datar, tipis tanpa ketebalan</td>
+                      <td class="p-2.5 text-slate-800 font-semibold">Memiliki ruang, ketebalan & volume</td>
+                    </tr>
+                    <tr>
+                      <td class="p-2.5 font-bold text-slate-800">Sudut Pandang</td>
+                      <td class="p-2.5 text-slate-600">Hanya terlihat dari depan/belakang</td>
+                      <td class="p-2.5 text-slate-800 font-semibold">Dapat dilihat dari segala arah (360°)</td>
+                    </tr>
+                    <tr class="bg-slate-50">
+                      <td class="p-2.5 font-bold text-slate-800">Pencahayaan</td>
+                      <td class="p-2.5 text-slate-600">Bayangan digambar manual (flat)</td>
+                      <td class="p-2.5 text-slate-800 font-semibold">Bayangan & kilau cahaya nyata</td>
+                    </tr>
+                    <tr>
+                      <td class="p-2.5 font-bold text-slate-800">Contoh</td>
+                      <td class="p-2.5 text-slate-600">Poster, komik, kartun klasik, logo</td>
+                      <td class="p-2.5 text-slate-800 font-semibold">Film Pixar, game 3D, patung, produk</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- KONTEN SUB-MATERI 3: IMPLEMENTASI INDUSTRI KREATIF -->
+            <div id="content-sub-3" class="hidden space-y-4">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">
+                <span>Materi 4 dari 4</span>
+              </div>
+              <h3 class="font-display font-black text-xl sm:text-2xl text-slate-900">
+                Implementasi 3D di Industri Kreatif & Karir SMK
+              </h3>
+              <p class="text-sm text-slate-600 leading-relaxed">
+                Keterampilan 3D yang kalian pelajari di SMK sangat dibutuhkan di berbagai sektor industri kreatif modern:
+              </p>
+
+              <div class="grid grid-cols-1 gap-2.5">
+                <div class="p-3 rounded-2xl bg-purple-50 border-2 border-purple-200">
+                  <h4 class="font-extrabold text-purple-900 text-sm">🎬 1. Film Animasi & VFX</h4>
+                  <p class="text-xs text-purple-800 mt-0.5">Pembuatan karakter ekspresif, properti, dan efek visual film layar lebar (Contoh: <em>Jumbo, Nussa, Toy Story</em>).</p>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-sky-50 border-2 border-sky-200">
+                  <h4 class="font-extrabold text-sky-900 text-sm">🎮 2. Pengembangan Video Game</h4>
+                  <p class="text-xs text-sky-800 mt-0.5">Pembuatan aset 3D <em>low-poly/high-poly</em>, senjata, kendaraan, hingga lingkungan dunia game real-time.</p>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-amber-50 border-2 border-amber-200">
+                  <h4 class="font-extrabold text-amber-900 text-sm">🏛️ 3. Visualisasi Arsitektur & Produk</h4>
+                  <p class="text-xs text-amber-800 mt-0.5">Simulasi maket gedung, desain interior rumah, hingga prototipe produk sebelum dicetak 3D (<em>3D Printing</em>).</p>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-emerald-50 border-2 border-emerald-200">
+                  <h4 class="font-extrabold text-emerald-900 text-sm">🥽 4. Augmented & Virtual Reality (AR/VR)</h4>
+                  <p class="text-xs text-emerald-800 mt-0.5">Media simulasi pelatihan kerja, museum virtual, dan filter interaktif di smartphone siswa sehari-hari.</p>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-2xl bg-slate-900 text-white">
+                <p class="text-xs font-extrabold text-amber-400 uppercase mb-1">💼 Peluang Profesi Lulusan SMK Animasi:</p>
+                <p class="text-xs text-slate-200 leading-relaxed">
+                  <strong>3D Modeler</strong> • <strong>Texture & LookDev Artist</strong> • <strong>3D Rigger</strong> • <strong>3D Animator</strong> • <strong>Environment Artist</strong> • <strong>3D Generalist</strong>.
+                </p>
+              </div>
+
+              <!-- Ringkasan Cepat UI Blender 3D, Navigasi & Shortcut G-R-S -->
+              <div class="p-4 rounded-2xl bg-purple-50 border-2 border-purple-200 space-y-2">
+                <h4 class="font-extrabold text-purple-950 text-sm flex items-center gap-1.5">
+                  <span>🖥️ Panduan Ringkas UI, Navigasi & Shortcut Blender 3D</span>
+                </h4>
+                <ul class="text-xs text-purple-900 space-y-1.5 leading-relaxed">
+                  <li>• <strong>UI Utama:</strong> <em>3D Viewport</em> (area kerja & visualisasi 3D), <em>Outliner</em> (daftar hierarki objek dalam scene), dan <em>Properties</em> (pengaturan material, modifier, render, & data objek).</li>
+                  <li>• <strong>Navigasi Ruang:</strong> <em>Orbit</em> (putar sudut pandang), <em>Pan</em> (geser kamera sejajar layar), dan <em>Zoom</em> (perdekat/perjauh pandangan).</li>
+                  <li>• <strong>Transformasi Cepat:</strong> Tekan <strong>G</strong> untuk <em>Move/Grab</em> (geser), <strong>R</strong> untuk <em>Rotate</em> (putar), dan <strong>S</strong> untuk <em>Scale</em> (skala ukuran), lalu kunci sumbu dengan <strong>X, Y, atau Z</strong>.</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Tombol Aksi Bawah Materi: Tandai Selesai & Lanjut -->
+            <div class="pt-3 border-t-2 border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <button onclick="markCurrentMateriComplete()" id="btn-mark-complete"
+                class="btn-tactile flex-1 py-3.5 px-4 rounded-2xl bg-emeraldbrand hover:bg-emerald-600 text-white font-display font-black text-sm shadow-btn-emerald flex items-center justify-center gap-2">
+                <span>✅ Tandai Materi Ini Selesai</span>
+              </button>
+              <button onclick="nextMateriStep()" id="btn-next-materi"
+                class="btn-tactile py-3.5 px-4 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-900 border-2 border-sky-300 font-extrabold text-sm">
+                Lanjut ➔
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           HALAMAN 3: ASESMEN (10 SOAL PILIHAN GANDA + FILL IN THE BLANK)
+      ==================================================================== -->
+      <section id="page-asesmen" class="page-section hidden space-y-5 animate-page">
+
+        <!-- Header & Switcher Tab Asesmen -->
+        <div class="bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold mb-1.5">
+              <span>📋 Evaluasi Kompetensi • KKM Minimal 80%</span>
+            </div>
+            <h2 class="font-display font-black text-xl sm:text-2xl text-slate-900 flex items-center gap-2">
+              <span>Asesmen Interaktif Animasi 3 Dimensi</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+              Kerjakan <strong>10 Soal Pilihan Ganda</strong> dan latihan <strong>Fill in the Blank</strong> dengan penilaian otomatis serta pembahasan lengkap.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl border-2 border-slate-200 self-start md:self-auto">
+            <button onclick="switchAsesmenTab('pg')" id="asesmen-tab-pg"
+              class="btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm bg-purplebrand text-white shadow-sm">
+              📝 10 Soal Pilihan Ganda
+            </button>
+            <button onclick="switchAsesmenTab('fitb')" id="asesmen-tab-fitb"
+              class="btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm text-slate-700 hover:bg-white">
+              ✍️ Fill in the Blank
+            </button>
+          </div>
+        </div>
+
+        <!-- ===============================================================
+             BAGIAN A: 10 SOAL PILIHAN GANDA INTERAKTIF
+        ================================================================ -->
+        <div id="asesmen-panel-pg" class="bg-white rounded-3xl border-2 border-slate-200 shadow-card p-5 sm:p-8">
+
+          <!-- Tampilan Soal PG Aktif -->
+          <div id="quiz-active-view" class="max-w-3xl mx-auto space-y-6">
+            <div class="flex items-center justify-between gap-4">
+              <span id="quiz-counter" class="px-3.5 py-1.5 rounded-xl bg-purple-100 text-purple-800 font-extrabold text-xs sm:text-sm">
+                Soal 1 dari 10
+              </span>
+              <div class="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                <div id="quiz-progress-fill" class="h-full bg-purplebrand transition-all duration-300" style="width: 10%"></div>
+              </div>
+              <span id="quiz-live-score" class="px-3.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-xs sm:text-sm">
+                Benar: 0/10
+              </span>
+            </div>
+
+            <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-5 sm:p-6">
+              <div id="quiz-visual-stimulus" class="mb-4 flex justify-center"></div>
+              <h3 id="quiz-question-text" class="font-display font-extrabold text-base sm:text-xl text-slate-900 leading-snug">
+                Pertanyaan akan muncul di sini...
+              </h3>
+            </div>
+
+            <div id="quiz-options-list" class="grid grid-cols-1 gap-3"></div>
+
+            <div id="quiz-feedback-box" class="hidden rounded-2xl p-4 sm:p-5 border-2 animate-pop">
+              <div class="flex items-start gap-3">
+                <span id="quiz-feedback-icon" class="text-2xl">💡</span>
+                <div class="flex-1">
+                  <h4 id="quiz-feedback-title" class="font-display font-black text-base mb-1">Judul Feedback</h4>
+                  <p id="quiz-feedback-desc" class="text-xs sm:text-sm leading-relaxed"></p>
+                </div>
+              </div>
+              <div class="mt-4 flex justify-end">
+                <button onclick="nextQuizQuestion()" id="btn-quiz-next"
+                  class="btn-tactile px-6 py-3 rounded-xl bg-skybrand text-white font-display font-black text-sm shadow-btn-sky">
+                  Soal Berikutnya ➔
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tampilan Hasil Akhir 10 Soal PG -->
+          <div id="quiz-result-view" class="hidden max-w-2xl mx-auto text-center py-6 space-y-6 animate-pop">
+            <div id="quiz-result-emoji" class="text-6xl sm:text-7xl">🏆</div>
+            <div>
+              <span id="quiz-result-badge" class="inline-block px-4 py-1.5 rounded-full text-xs sm:text-sm font-black uppercase tracking-wider mb-2">
+                STATUS KETUNTASAN
+              </span>
+              <h3 class="font-display font-black text-2xl sm:text-4xl text-slate-900">
+                Skor Pilihan Ganda: <span id="quiz-final-score" class="text-purplebrand">100</span>%
+              </h3>
+              <p id="quiz-result-message" class="text-sm sm:text-base text-slate-600 font-medium mt-2 max-w-lg mx-auto">
+                Keterangan hasil asesmen.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 max-w-md mx-auto">
+              <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3">
+                <div class="text-xs font-bold text-slate-500">Benar</div>
+                <div id="quiz-stat-correct" class="font-display font-black text-2xl text-emerald-600">10</div>
+              </div>
+              <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3">
+                <div class="text-xs font-bold text-slate-500">Salah</div>
+                <div id="quiz-stat-wrong" class="font-display font-black text-2xl text-rose-600">0</div>
+              </div>
+              <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3">
+                <div class="text-xs font-bold text-slate-500">KKM</div>
+                <div class="font-display font-black text-2xl text-sky-600">80%</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+              <button onclick="startQuiz()"
+                class="btn-tactile px-6 py-3.5 rounded-2xl bg-amberbrand text-slate-950 font-display font-black text-sm sm:text-base shadow-btn-amber">
+                🔄 Ulangi 10 Soal PG
+              </button>
+              <button onclick="switchAsesmenTab('fitb')"
+                class="btn-tactile px-6 py-3.5 rounded-2xl bg-emeraldbrand text-white font-display font-black text-sm sm:text-base shadow-btn-emerald">
+                ✍️ Lanjut Fill in the Blank ➔
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===============================================================
+             BAGIAN B: SOAL FILL IN THE BLANK (ISIAN SINGKAT INTERAKTIF)
+        ================================================================ -->
+        <div id="asesmen-panel-fitb" class="hidden bg-white rounded-3xl border-2 border-slate-200 shadow-card p-5 sm:p-8 space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-2 border-slate-100 pb-4">
+            <div>
+              <h3 class="font-display font-black text-xl sm:text-2xl text-slate-900">
+                ✍️ Tantangan Melengkapi Istilah (Fill in the Blank)
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+                Isi bagian kosong dengan istilah atau shortcut yang tepat (tidak sensitif huruf besar/kecil). Gunakan tombol <strong>Petunjuk</strong> bila perlu!
+              </p>
+            </div>
+            <div class="flex items-center gap-2.5 self-start sm:self-auto">
+              <span id="fitb-score-badge" class="px-4 py-2 rounded-2xl bg-emerald-100 border-2 border-emerald-300 text-emerald-900 font-display font-black text-sm">
+                Skor: 0 / 8
+              </span>
+              <button onclick="resetFitb()" class="btn-tactile px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border-2 border-slate-300 font-extrabold text-xs">
+                🔄 Reset
+              </button>
+            </div>
+          </div>
+
+          <div id="fitb-questions-container" class="space-y-4"></div>
+
+          <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+            <button onclick="checkAllFitb()"
+              class="btn-tactile px-6 py-4 rounded-2xl bg-purplebrand hover:bg-purple-600 text-white font-display font-black text-sm sm:text-base shadow-btn-purple">
+              ✅ Periksa Semua Jawaban Fill in the Blank
+            </button>
+            <div id="fitb-summary-text" class="text-xs sm:text-sm font-extrabold text-slate-600"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           HALAMAN 4: MENU MINI GAME (2 MODE GAME INTERAKTIF)
+      ==================================================================== -->
+      <section id="page-minigame" class="page-section hidden space-y-5 animate-page">
+
+        <!-- Header & Mode Switcher Mini Game -->
+        <div class="bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800 text-xs font-extrabold mb-1.5">
+              <span>🎮 Arena Bermain & Refleks Cepat PID</span>
+            </div>
+            <h2 class="font-display font-black text-xl sm:text-2xl text-slate-900">
+              Mini Game Interaktif 3D
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+              Pilih mode permainan di bawah ini untuk menguji kecepatan klasifikasi 2D vs 3D serta ketepatan shortcut (<strong>G, R, S</strong>), navigasi, dan UI 3D!
+            </p>
+          </div>
+
+          <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl border-2 border-slate-200 self-start md:self-auto">
+            <button onclick="switchMiniGameMode('classify')" id="mg-tab-classify"
+              class="btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm bg-emeraldbrand text-white shadow-sm">
+              🧊 1. Klasifikasi 2D vs 3D
+            </button>
+            <button onclick="switchMiniGameMode('shortcut')" id="mg-tab-shortcut"
+              class="btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm text-slate-700 hover:bg-white">
+              ⌨️ 2. Tantangan G-R-S & UI
+            </button>
+          </div>
+        </div>
+
+        <!-- ===============================================================
+             MODE GAME 1: KLASIFIKASI CEPAT 2D VS 3D (DENGAN TIMER & STREAK)
+        ================================================================ -->
+        <div id="minigame-panel-classify" class="bg-white rounded-3xl border-2 border-slate-200 shadow-card p-5 sm:p-8">
+
+          <!-- Layar Mulai Game 1 -->
+          <div id="game-start-view" class="max-w-xl mx-auto text-center py-6 space-y-5">
+            <div class="w-20 h-20 mx-auto rounded-3xl bg-amber-100 border-2 border-amber-300 flex items-center justify-center text-4xl shadow-sm">
+              ⚡
+            </div>
+            <h3 class="font-display font-black text-2xl sm:text-3xl text-slate-900">
+              Klasifikasi Cepat: Objek 2D atau 3D?
+            </h3>
+            <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+              Klasifikasikan 8 objek sebelum waktu habis! Cocok dimainkan bergantian oleh siswa di depan <strong>Papan Interaktif Digital (PID)</strong> dengan bonus combo streak.
+            </p>
+            <button onclick="startMiniGame()"
+              class="btn-tactile px-8 py-4 rounded-2xl bg-emeraldbrand hover:bg-emerald-600 text-white font-display font-black text-base sm:text-lg shadow-btn-emerald">
+              🎮 Mulai Klasifikasi 2D vs 3D!
+            </button>
+          </div>
+
+          <!-- Layar Bermain Game 1 -->
+          <div id="game-play-view" class="hidden max-w-2xl mx-auto space-y-5">
+            <!-- HUD Timer, Combo & Skor -->
+            <div class="grid grid-cols-4 gap-2 bg-slate-900 text-white px-3 sm:px-4 py-3 rounded-2xl text-center">
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Item</div>
+                <div id="game-item-counter" class="font-display font-black text-sm sm:text-base text-sky-300">1 / 8</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Waktu</div>
+                <div id="game-timer" class="font-display font-black text-sm sm:text-base text-rose-400">35s</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Streak</div>
+                <div id="game-combo" class="font-display font-black text-sm sm:text-base text-amber-400">🔥 0x</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Skor</div>
+                <div id="game-score" class="font-display font-black text-sm sm:text-lg text-emerald-400">0</div>
+              </div>
+            </div>
+
+            <!-- Kartu Objek yang Ditebak -->
+            <div id="game-card-stage" class="bg-gradient-to-b from-sky-50 to-purple-50 border-2 border-slate-200 rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden">
+              <div id="game-item-visual" class="w-28 h-28 sm:w-32 sm:h-32 mx-auto rounded-3xl bg-white border-2 border-slate-200 shadow-md flex items-center justify-center text-6xl sm:text-7xl mb-4 transition-transform duration-300">
+                🎲
+              </div>
+              <h4 id="game-item-name" class="font-display font-black text-xl sm:text-2xl text-slate-900">
+                Kubus Rubik
+              </h4>
+              <p id="game-item-clue" class="text-xs sm:text-sm text-slate-600 font-medium mt-1">
+                Memiliki sisi panjang, lebar, dan tinggi yang dapat diputar dari segala arah.
+              </p>
+
+              <div id="game-instant-feedback" class="hidden mt-4 py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm animate-pop"></div>
+            </div>
+
+            <!-- 2 Tombol Besar Ramah Sentuhan PID -->
+            <div class="grid grid-cols-2 gap-4">
+              <button onclick="answerMiniGame('2D')" id="btn-game-2d"
+                class="btn-tactile py-5 px-4 rounded-2xl bg-amberbrand hover:bg-amber-500 text-slate-950 font-display font-black text-base sm:text-xl shadow-btn-amber flex flex-col items-center gap-1">
+                <span>📄 OBJEK 2D</span>
+                <span class="text-xs font-bold opacity-80">(Bidang Datar • X, Y)</span>
+              </button>
+
+              <button onclick="answerMiniGame('3D')" id="btn-game-3d"
+                class="btn-tactile py-5 px-4 rounded-2xl bg-skybrand hover:bg-sky-500 text-white font-display font-black text-base sm:text-xl shadow-btn-sky flex flex-col items-center gap-1">
+                <span>🧊 OBJEK 3D</span>
+                <span class="text-xs font-bold opacity-90">(Bervolume • X, Y, Z)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Layar Hasil Game 1 -->
+          <div id="game-end-view" class="hidden max-w-xl mx-auto text-center py-6 space-y-5 animate-pop">
+            <div class="text-6xl">🎉</div>
+            <h3 class="font-display font-black text-2xl sm:text-3xl text-slate-900">
+              Klasifikasi 2D vs 3D Selesai!
+            </h3>
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 max-w-sm mx-auto">
+              <div class="text-xs font-extrabold uppercase text-amber-800">Total Poin Diperoleh</div>
+              <div id="game-final-points" class="font-display font-black text-4xl text-amber-600 my-1">800</div>
+              <div id="game-final-accuracy" class="text-xs font-bold text-slate-600">Ketepatan: 8/8 Objek</div>
+            </div>
+            <div class="flex justify-center gap-3">
+              <button onclick="startMiniGame()"
+                class="btn-tactile px-6 py-3.5 rounded-2xl bg-emeraldbrand text-white font-display font-black text-sm sm:text-base shadow-btn-emerald">
+                🔄 Main Lagi
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===============================================================
+             MODE GAME 2: TANTANGAN SHORTCUT G-R-S, NAVIGASI & UI 3D
+        ================================================================ -->
+        <div id="minigame-panel-shortcut" class="hidden bg-white rounded-3xl border-2 border-slate-200 shadow-card p-5 sm:p-8">
+
+          <!-- Layar Mulai Game 2 -->
+          <div id="scgame-start-view" class="max-w-xl mx-auto text-center py-6 space-y-5">
+            <div class="w-20 h-20 mx-auto rounded-3xl bg-purple-100 border-2 border-purple-300 flex items-center justify-center text-4xl shadow-sm">
+              ⌨️
+            </div>
+            <h3 class="font-display font-black text-2xl sm:text-3xl text-slate-900">
+              Tantangan Shortcut (G, R, S), Navigasi & UI 3D!
+            </h3>
+            <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+              Jawab skenario cepat seputar shortcut <strong>Move (G)</strong>, <strong>Rotate (R)</strong>, <strong>Scale (S)</strong>, navigasi (<strong>Orbit, Pan, Zoom</strong>), serta komponen UI Blender (<strong>Viewport, Outliner, Properties</strong>)!
+            </p>
+            <button onclick="startShortcutGame()"
+              class="btn-tactile px-8 py-4 rounded-2xl bg-purplebrand hover:bg-purple-600 text-white font-display font-black text-base sm:text-lg shadow-btn-purple">
+              🚀 Mulai Tantangan G-R-S & UI!
+            </button>
+          </div>
+
+          <!-- Layar Bermain Game 2 -->
+          <div id="scgame-play-view" class="hidden max-w-2xl mx-auto space-y-5">
+            <div class="grid grid-cols-4 gap-2 bg-slate-900 text-white px-3 sm:px-4 py-3 rounded-2xl text-center">
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Soal</div>
+                <div id="scgame-counter" class="font-display font-black text-sm sm:text-base text-sky-300">1 / 8</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Timer</div>
+                <div id="scgame-timer" class="font-display font-black text-sm sm:text-base text-rose-400">40s</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Streak</div>
+                <div id="scgame-combo" class="font-display font-black text-sm sm:text-base text-amber-400">🔥 0x</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Skor</div>
+                <div id="scgame-score" class="font-display font-black text-sm sm:text-lg text-emerald-400">0</div>
+              </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-purple-50 via-white to-amber-50 border-2 border-purple-200 rounded-3xl p-6 text-center space-y-3">
+              <span id="scgame-category-tag" class="inline-block px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-extrabold">
+                TRANSFORMASI G / R / S
+              </span>
+              <h4 id="scgame-prompt" class="font-display font-black text-lg sm:text-2xl text-slate-900 leading-snug">
+                Skenario tantangan akan tampil di sini...
+              </h4>
+              <div id="scgame-feedback" class="hidden py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm animate-pop"></div>
+            </div>
+
+            <div id="scgame-choices" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- Layar Hasil Game 2 -->
+          <div id="scgame-end-view" class="hidden max-w-xl mx-auto text-center py-6 space-y-5 animate-pop">
+            <div class="text-6xl">🏅</div>
+            <h3 class="font-display font-black text-2xl sm:text-3xl text-slate-900">
+              Tantangan Shortcut & UI Selesai!
+            </h3>
+            <div class="bg-purple-50 border-2 border-purple-300 rounded-3xl p-5 max-w-sm mx-auto">
+              <div class="text-xs font-extrabold uppercase text-purple-800">Total Poin Tantangan</div>
+              <div id="scgame-final-points" class="font-display font-black text-4xl text-purple-600 my-1">800</div>
+              <div id="scgame-final-accuracy" class="text-xs font-bold text-slate-600">Ketepatan: 8/8 Skenario</div>
+            </div>
+            <div class="flex justify-center gap-3">
+              <button onclick="startShortcutGame()"
+                class="btn-tactile px-6 py-3.5 rounded-2xl bg-purplebrand text-white font-display font-black text-sm sm:text-base shadow-btn-purple">
+                🔄 Main Lagi
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           HALAMAN 5: REFLEKSI DIRI PESERTA DIDIK
+      ==================================================================== -->
+      <section id="page-refleksi" class="page-section hidden space-y-5 animate-page">
+        <div class="max-w-3xl mx-auto bg-white rounded-3xl border-2 border-slate-200 shadow-card p-5 sm:p-8 space-y-6">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold mb-2">
+              <span>📝 Lembar Refleksi Pembelajaran</span>
+            </div>
+            <h2 class="font-display font-black text-xl sm:text-3xl text-slate-900">
+              Refleksi Pemahaman Dunia 3 Dimensi
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+              Tuliskan pengalaman belajarmu hari ini. Hasil refleksi dapat disimpan, di-screenshot, dan ditunjukkan kepada guru pengampu.
+            </p>
+          </div>
+
+          <form id="refleksi-form" onsubmit="submitRefleksi(event)" class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1.5">Nama Lengkap Siswa</label>
+                <input type="text" id="ref-nama" required placeholder="Contoh: Raka Pratama"
+                  class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-skybrand outline-none font-semibold text-sm bg-slate-50 focus:bg-white transition-colors" />
+              </div>
+              <div>
+                <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1.5">Kelas / Jurusan</label>
+                <input type="text" id="ref-kelas" required placeholder="Contoh: X Animasi 1"
+                  class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-skybrand outline-none font-semibold text-sm bg-slate-50 focus:bg-white transition-colors" />
+              </div>
+            </div>
+
+            <!-- Pemilih Tingkat Pemahaman Interaktif -->
+            <div>
+              <label class="block text-xs font-extrabold text-slate-700 uppercase mb-2">Seberapa Paham Kamu Dengan Materi Hari Ini?</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="rating-buttons-group">
+                <button type="button" onclick="selectRefleksiMood(1, 'Masih Bingung')" data-mood="1"
+                  class="mood-btn p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-center font-bold text-xs flex flex-col items-center gap-1 transition-all">
+                  <span class="text-2xl">🤔</span>
+                  <span>Masih Bingung</span>
+                </button>
+                <button type="button" onclick="selectRefleksiMood(2, 'Cukup Paham')" data-mood="2"
+                  class="mood-btn p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-center font-bold text-xs flex flex-col items-center gap-1 transition-all">
+                  <span class="text-2xl">🙂</span>
+                  <span>Cukup Paham</span>
+                </button>
+                <button type="button" onclick="selectRefleksiMood(3, 'Sangat Paham')" data-mood="3"
+                  class="mood-btn p-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 text-center font-extrabold text-xs flex flex-col items-center gap-1 transition-all">
+                  <span class="text-2xl">😄</span>
+                  <span>Sangat Paham</span>
+                </button>
+                <button type="button" onclick="selectRefleksiMood(4, 'Siap Praktik 3D!')" data-mood="4"
+                  class="mood-btn p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-center font-bold text-xs flex flex-col items-center gap-1 transition-all">
+                  <span class="text-2xl">🤩</span>
+                  <span>Siap Praktik 3D!</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1.5">Hal Paling Menarik yang Kupelajari Hari Ini</label>
+              <textarea id="ref-menarik" rows="3" required placeholder="Contoh: Saya jadi paham bahwa sumbu Z memberi kedalaman, objek 3D tersusun dari Vertex, Edge, Face, dan shortcut G, R, S di Blender..."
+                class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-skybrand outline-none font-medium text-sm bg-slate-50 focus:bg-white transition-colors"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1.5">Bagian yang Masih Ingin Kupelajari Lebih Dalam</label>
+              <textarea id="ref-lanjut" rows="2" placeholder="Contoh: Ingin mencoba membuat modeling karakter 3D sederhana di software Blender 3D..."
+                class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-skybrand outline-none font-medium text-sm bg-slate-50 focus:bg-white transition-colors"></textarea>
+            </div>
+
+            <button type="submit"
+              class="btn-tactile w-full py-4 rounded-2xl bg-emeraldbrand hover:bg-emerald-600 text-white font-display font-black text-base shadow-btn-emerald">
+              💾 Simpan & Tampilkan Kartu Refleksi
+            </button>
+          </form>
+
+          <!-- Kartu Hasil Refleksi Siswa (Muncul Setelah Disimpan) -->
+          <div id="refleksi-summary-card" class="hidden rounded-3xl bg-gradient-to-br from-sky-50 via-purple-50 to-emerald-50 border-2 border-purple-300 p-5 sm:p-6 space-y-3 animate-pop">
+            <div class="flex items-center justify-between border-b border-purple-200 pb-3">
+              <div>
+                <span class="text-xs font-black uppercase text-purplebrand">Kartu Bukti Refleksi Siswa</span>
+                <h4 id="card-ref-nama" class="font-display font-black text-lg text-slate-900">Nama Siswa</h4>
+                <p id="card-ref-kelas" class="text-xs font-bold text-slate-600">Kelas</p>
+              </div>
+              <span id="card-ref-mood" class="px-3.5 py-1.5 rounded-xl bg-white border border-purple-200 font-extrabold text-xs text-purple-900 shadow-sm">
+                😄 Sangat Paham
+              </span>
+            </div>
+            <div>
+              <p class="text-xs font-extrabold text-slate-500 uppercase">Poin Pemahaman Utama:</p>
+              <p id="card-ref-menarik" class="text-sm text-slate-800 font-medium mt-0.5"></p>
+            </div>
+            <div id="card-ref-lanjut-wrap">
+              <p class="text-xs font-extrabold text-slate-500 uppercase">Target Eksplorasi Berikutnya:</p>
+              <p id="card-ref-lanjut" class="text-sm text-slate-800 font-medium mt-0.5"></p>
+            </div>
+            <div class="pt-2 flex items-center justify-between text-xs text-slate-500 font-bold">
+              <span id="card-ref-score-summary">Skor Kuis: - | Materi: 0/4</span>
+              <span>📸 Siap di-screenshot & ditunjukkan ke Guru</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           HALAMAN 6: PENGEMBANG MEDIA AJAR
+      ==================================================================== -->
+      <section id="page-pengembang" class="page-section hidden space-y-5 animate-page">
+        <div class="max-w-3xl mx-auto bg-white rounded-3xl border-2 border-slate-200 shadow-card overflow-hidden">
+          <div class="h-28 bg-gradient-to-r from-skybrand via-purplebrand to-amberbrand"></div>
+          <div class="px-6 sm:px-8 pb-8 -mt-12">
+            <div class="w-24 h-24 rounded-3xl bg-white p-1.5 shadow-lg border-2 border-slate-200 flex items-center justify-center text-5xl">
+              👨‍🏫
+            </div>
+
+            <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display font-black text-2xl sm:text-3xl text-slate-900">Dany Rahmatullah</h2>
+                <p class="text-sm sm:text-base font-bold text-purplebrand">Guru Produktif SMK (Animasi 3D & Koding/KA) — SMK Telkom Lampung</p>
+              </div>
+              <span class="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-sky-100 text-sky-800 text-xs font-extrabold self-start">
+                SMK Telkom Lampung • Edisi PID & Mobile
+              </span>
+            </div>
+
+            <p class="text-sm text-slate-600 leading-relaxed mt-4">
+              Media pembelajaran interaktif ini dikembangkan oleh <strong>Dany Rahmatullah</strong> (Guru Produktif SMK / Animasi 3D & Koding/KA di <strong>SMK Telkom Lampung</strong>) untuk menghadirkan pengalaman belajar yang aktif, visual, dan menyenangkan. Aplikasi dirancang agar dapat dioperasikan secara langsung di depan <strong>Papan Interaktif Digital (PID)</strong> maupun di perangkat gawai siswa secara mandiri.
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+              <div class="p-4 rounded-2xl bg-slate-50 border-2 border-slate-200">
+                <h4 class="font-extrabold text-slate-900 text-sm mb-1.5">🛠️ Spesifikasi Teknologi</h4>
+                <ul class="text-xs text-slate-600 space-y-1 font-medium">
+                  <li>• <strong>Single-Page Application (SPA)</strong> HTML5 Mandiri</li>
+                  <li>• <strong>Three.js (WebGL)</strong> untuk Rendering Objek 3D Real-Time</li>
+                  <li>• <strong>Web Audio API</strong> untuk Sintesis Musik & Efek Suara</li>
+                  <li>• <strong>Responsive Touch UI</strong> untuk Layar Sentuh PID & HP</li>
+                </ul>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-50 border-2 border-slate-200">
+                <h4 class="font-extrabold text-slate-900 text-sm mb-1.5">🎓 Fokus Kompetensi Pembelajaran</h4>
+                <ul class="text-xs text-slate-600 space-y-1 font-medium">
+                  <li>• Ruang 3D (X, Y, Z & Volume), 2D vs 3D & Anatomi Mesh</li>
+                  <li>• UI Blender 3D (<em>Viewport, Outliner, Properties</em>)</li>
+                  <li>• Navigasi Ruang (<em>Orbit, Pan, Zoom</em>)</li>
+                  <li>• Transformasi Dasar Shortcut (<em>G, R, S</em>) & Industri Kreatif</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       BOTTOM NAVIGATION BAR (Khusus Layar Sempit / HP Potret - Ramah Jempol)
+  ====================================================================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t-2 border-slate-200 px-1 py-1.5 flex items-center justify-around shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+    <button onclick="navigateTo('beranda')" data-mobnav="beranda"
+      class="mobnav-btn flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-extrabold text-skybrand">
+      <span class="text-base">🏠</span>
+      <span>Beranda</span>
+    </button>
+
+    <button onclick="navigateTo('materi')" data-mobnav="materi"
+      class="mobnav-btn flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-500">
+      <span class="text-base">🧊</span>
+      <span>Materi</span>
+    </button>
+
+    <button onclick="navigateTo('asesmen')" data-mobnav="asesmen"
+      class="mobnav-btn flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-500">
+      <span class="text-base">📋</span>
+      <span>Asesmen</span>
+    </button>
+
+    <button onclick="navigateTo('minigame')" data-mobnav="minigame"
+      class="mobnav-btn flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-500">
+      <span class="text-base">🎮</span>
+      <span>Game</span>
+    </button>
+
+    <button onclick="navigateTo('refleksi')" data-mobnav="refleksi"
+      class="mobnav-btn flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-500">
+      <span class="text-base">📝</span>
+      <span>Refleksi</span>
+    </button>
+
+    <button onclick="navigateTo('pengembang')" data-mobnav="pengembang"
+      class="mobnav-btn flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-500">
+      <span class="text-base">👨‍🏫</span>
+      <span>Profil</span>
+    </button>
+  </nav>
+
+  <!-- =====================================================================
+       JAVASCRIPT: AUDIO ENGINE, STATE MANAGEMENT, THREE.JS 3D, ASESMEN & GAME
+  ====================================================================== -->
+  <script>
+    /* =========================================================================
+       1. WEB AUDIO API ENGINE (BGM SANTAI/CERIA PROSEDURAL & SFX TANPA FILE)
+    ========================================================================= */
+    const AudioEngine = (() => {
+      let ctx = null;
+      let bgmPlaying = false;
+      let sfxEnabled = true;
+      let bgmTimer = null;
+      let noteIndex = 0;
+
+      const melodyNotes = [
+        523.25, 659.25, 783.99, 659.25,
+        587.33, 698.46, 880.00, 698.46,
+        523.25, 659.25, 783.99, 1046.50,
+        783.99, 659.25, 587.33, 493.88
+      ];
+
+      function initContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+      }
+
+      function playTone(freq, duration, type = 'sine', volume = 0.08, delay = 0) {
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function startBGMLoop() {
+        if (bgmTimer) clearInterval(bgmTimer);
+        bgmTimer = setInterval(() => {
+          if (!bgmPlaying) return;
+          initContext();
+          const freq = melodyNotes[noteIndex % melodyNotes.length];
+          playTone(freq, 0.35, 'triangle', 0.035, 0);
+          if (noteIndex % 4 === 0) {
+            playTone(freq / 2, 0.6, 'sine', 0.04, 0);
+          }
+          noteIndex++;
+        }, 420);
+      }
+
+      function toggleBGM() {
+        initContext();
+        bgmPlaying = !bgmPlaying;
+        const icon = document.getElementById('bgm-icon');
+        const label = document.getElementById('bgm-label');
+        if (bgmPlaying) {
+          icon.textContent = '🎵';
+          label.textContent = 'Musik: On';
+          startBGMLoop();
+          showToast('Musik latar ceria diaktifkan 🎵', 'info');
+        } else {
+          icon.textContent = '🔇';
+          label.textContent = 'Musik: Off';
+          if (bgmTimer) clearInterval(bgmTimer);
+        }
+      }
+
+      function toggleSFX() {
+        sfxEnabled = !sfxEnabled;
+        const icon = document.getElementById('sfx-icon');
+        const label = document.getElementById('sfx-label');
+        icon.textContent = sfxEnabled ? '🔊' : '🔈';
+        label.textContent = sfxEnabled ? 'SFX: On' : 'SFX: Off';
+        if (sfxEnabled) {
+          initContext();
+          playClick();
+        }
+      }
+
+      function playClick() {
+        if (!sfxEnabled) return;
+        initContext();
+        playTone(620, 0.08, 'sine', 0.07, 0);
+      }
+
+      function playCorrect() {
+        if (!sfxEnabled) return;
+        initContext();
+        playTone(523.25, 0.14, 'triangle', 0.12, 0);
+        playTone(659.25, 0.14, 'triangle', 0.12, 0.09);
+        playTone(783.99, 0.25, 'triangle', 0.14, 0.18);
+      }
+
+      function playWrong() {
+        if (!sfxEnabled) return;
+        initContext();
+        playTone(260, 0.18, 'sawtooth', 0.07, 0);
+        playTone(210, 0.28, 'sawtooth', 0.07, 0.14);
+      }
+
+      function playFanfare() {
+        if (!sfxEnabled) return;
+        initContext();
+        const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        const times = [0, 0.12, 0.24, 0.36, 0.52, 0.66];
+        notes.forEach((n, i) => {
+          playTone(n, 0.25, 'triangle', 0.13, times[i]);
+        });
+      }
+
+      return { toggleBGM, toggleSFX, playClick, playCorrect, playWrong, playFanfare };
+    })();
+
+    /* =========================================================================
+       2. STATE APLIKASI & PENYIMPANAN PROGRES SISWA
+    ========================================================================= */
+    const AppState = {
+      currentPage: 'beranda',
+      currentMateriTab: 0,
+      materiCompleted: [false, false, false, false],
+      bestQuizScore: null,
+      bestGameScore: 0,
+      refleksiData: null,
+      selectedMood: { level: 3, label: 'Sangat Paham' }
+    };
+
+    try {
+      const saved = localStorage.getItem('dunia3d_smk_state');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.materiCompleted)) AppState.materiCompleted = parsed.materiCompleted;
+        if (typeof parsed.bestQuizScore === 'number') AppState.bestQuizScore = parsed.bestQuizScore;
+        if (typeof parsed.bestGameScore === 'number') AppState.bestGameScore = parsed.bestGameScore;
+        if (parsed.refleksiData) AppState.refleksiData = parsed.refleksiData;
+      }
+    } catch (e) {}
+
+    function saveState() {
+      try {
+        localStorage.setItem('dunia3d_smk_state', JSON.stringify({
+          materiCompleted: AppState.materiCompleted,
+          bestQuizScore: AppState.bestQuizScore,
+          bestGameScore: AppState.bestGameScore,
+          refleksiData: AppState.refleksiData
+        }));
+      } catch (e) {}
+      updateProgressUI();
+    }
+
+    function updateProgressUI() {
+      const completedCount = AppState.materiCompleted.filter(Boolean).length;
+      let pct = (completedCount / 4) * 60;
+      if (AppState.bestQuizScore !== null && AppState.bestQuizScore >= 80) pct += 30;
+      else if (AppState.bestQuizScore !== null) pct += 15;
+      if (AppState.refleksiData) pct += 10;
+      pct = Math.min(100, Math.round(pct));
+
+      document.getElementById('header-progress-bar').style.width = pct + '%';
+      document.getElementById('header-progress-text').textContent = pct + '%';
+
+      document.getElementById('badge-nav-materi').textContent = `${completedCount}/4`;
+      AppState.materiCompleted.forEach((done, idx) => {
+        const subCheck = document.getElementById(`sub-check-${idx}`);
+        const tabDone = document.getElementById(`tab-done-${idx}`);
+        if (subCheck) {
+          subCheck.textContent = done ? '✔' : '●';
+          subCheck.className = done ? 'text-emeraldbrand font-black' : 'text-slate-300';
+        }
+        if (tabDone) {
+          tabDone.classList.toggle('hidden', !done);
+        }
+      });
+
+      if (AppState.bestQuizScore !== null) {
+        const badgeAsesmen = document.getElementById('badge-nav-asesmen');
+        if (badgeAsesmen) {
+          badgeAsesmen.textContent = `${AppState.bestQuizScore}%`;
+          badgeAsesmen.className = AppState.bestQuizScore >= 80
+            ? 'text-xs font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700'
+            : 'text-xs font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+        }
+      }
+
+      const dashMateriCount = document.getElementById('dash-materi-count');
+      const dashMateriBar = document.getElementById('dash-materi-bar');
+      if (dashMateriCount) dashMateriCount.textContent = `${completedCount} / 4`;
+      if (dashMateriBar) dashMateriBar.style.width = `${(completedCount / 4) * 100}%`;
+
+      const dashQuizScore = document.getElementById('dash-quiz-score');
+      const dashQuizNote = document.getElementById('dash-quiz-note');
+      if (dashQuizScore) {
+        dashQuizScore.textContent = AppState.bestQuizScore !== null ? `${AppState.bestQuizScore}%` : 'Belum Ada';
+      }
+      if (dashQuizNote) {
+        dashQuizNote.textContent = AppState.bestQuizScore !== null
+          ? (AppState.bestQuizScore >= 80 ? '✅ Tuntas (Memenuhi KKM 80%)' : '⚠️ Belum tuntas, coba ulangi kuis!')
+          : '10 Soal PG & Fill in the Blank';
+      }
+
+      const dashGameScore = document.getElementById('dash-game-score');
+      if (dashGameScore) dashGameScore.textContent = `${AppState.bestGameScore} Poin`;
+
+      const dashRefStatus = document.getElementById('dash-refleksi-status');
+      if (dashRefStatus) dashRefStatus.textContent = AppState.refleksiData ? 'Sudah Diisi ✔' : 'Belum Diisi';
+
+      const statusPill = document.getElementById('mastery-status-pill');
+      if (statusPill) {
+        if (completedCount === 4 && AppState.bestQuizScore !== null && AppState.bestQuizScore >= 80) {
+          statusPill.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-100 border-2 border-emerald-400 text-emerald-800 font-extrabold text-xs sm:text-sm self-start sm:self-auto';
+          statusPill.innerHTML = '<span>🏆 Status: TUNTAS KOMPETENSI (≥ 80%)</span>';
+        } else {
+          statusPill.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 border-2 border-amber-300 text-amber-800 font-extrabold text-xs sm:text-sm self-start sm:self-auto';
+          statusPill.innerHTML = '<span>⏳ Status: Dalam Proses Belajar</span>';
+        }
+      }
+
+      const btnComplete = document.getElementById('btn-mark-complete');
+      if (btnComplete) {
+        const isDone = AppState.materiCompleted[AppState.currentMateriTab];
+        if (isDone) {
+          btnComplete.innerHTML = '<span>🎉 Materi Sudah Selesai</span>';
+          btnComplete.className = 'btn-tactile flex-1 py-3.5 px-4 rounded-2xl bg-emerald-100 text-emerald-800 border-2 border-emerald-300 font-display font-black text-sm flex items-center justify-center gap-2';
+        } else {
+          btnComplete.innerHTML = '<span>✅ Tandai Materi Ini Selesai</span>';
+          btnComplete.className = 'btn-tactile flex-1 py-3.5 px-4 rounded-2xl bg-emeraldbrand hover:bg-emerald-600 text-white font-display font-black text-sm shadow-btn-emerald flex items-center justify-center gap-2';
+        }
+      }
+    }
+
+    /* =========================================================================
+       3. NAVIGASI HALAMAN, TOAST NOTIFIKASI & FULL SCREEN
+    ========================================================================= */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const palette = {
+        info: 'bg-sky-900 text-white border-sky-400',
+        success: 'bg-emerald-900 text-white border-emerald-400',
+        warning: 'bg-amber-900 text-amber-50 border-amber-400'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `animate-pop px-4 py-3 rounded-2xl border-2 shadow-lg text-xs sm:text-sm font-extrabold ${palette[type] || palette.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    function navigateTo(page, subMateriIndex = null) {
+      AudioEngine.playClick();
+      AppState.currentPage = page;
+
+      document.querySelectorAll('.page-section').forEach(sec => {
+        sec.classList.add('hidden');
+      });
+
+      const targetSec = document.getElementById(`page-${page}`);
+      if (targetSec) {
+        targetSec.classList.remove('hidden');
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-nav') === page;
+        if (isActive) {
+          btn.className = 'nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-2xl font-extrabold text-left transition-all border-2 bg-sky-50 text-sky-900 border-skybrand shadow-sm';
+        } else {
+          btn.className = 'nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-2xl font-extrabold text-left transition-all border-2 bg-white text-slate-700 border-transparent hover:bg-slate-50 hover:border-slate-200';
+        }
+      });
+
+      document.querySelectorAll('.mobnav-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-mobnav') === page;
+        btn.className = isActive
+          ? 'mobnav-btn flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-extrabold text-skybrand bg-sky-50'
+          : 'mobnav-btn flex-1 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-500';
+      });
+
+      if (page === 'materi') {
+        const idx = subMateriIndex !== null ? subMateriIndex : AppState.currentMateriTab;
+        switchMateriTab(idx, false);
+        setTimeout(resizeAllRenderers, 60);
+      } else if (page === 'beranda') {
+        setTimeout(resizeAllRenderers, 60);
+      } else if (page === 'asesmen') {
+        renderFitbQuestions();
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleFullScreen() {
+      AudioEngine.playClick();
+      const docEl = document.documentElement;
+      try {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          if (docEl.requestFullscreen) {
+            docEl.requestFullscreen().catch(() => showToast('Mode layar penuh tidak didukung di frame ini.', 'warning'));
+          } else if (docEl.webkitRequestFullscreen) {
+            docEl.webkitRequestFullscreen();
+          }
+        } else {
+          if (document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        }
+      } catch (e) {
+        showToast('Gunakan tombol F11 atau menu browser untuk Full Screen.', 'warning');
+      }
+    }
+
+    function updateFullScreenUI() {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      const expandIcon = document.getElementById('fs-icon-expand');
+      const compressIcon = document.getElementById('fs-icon-compress');
+      const label = document.getElementById('fs-label');
+      if (expandIcon) expandIcon.classList.toggle('hidden', isFs);
+      if (compressIcon) compressIcon.classList.toggle('hidden', !isFs);
+      if (label) label.textContent = isFs ? 'Keluar FS' : 'Full Screen';
+      setTimeout(resizeAllRenderers, 120);
+    }
+
+    document.addEventListener('fullscreenchange', updateFullScreenUI);
+    document.addEventListener('webkitfullscreenchange', updateFullScreenUI);
+
+    /* =========================================================================
+       4. THREE.JS 3D VIEWPORTS (HERO BERANDA & 4 SUB-MATERI INTERAKTIF)
+    ========================================================================= */
+    const ThreeEngine = {
+      hero: { scene: null, camera: null, renderer: null, controls: null, group: null, boxMesh: null, mode: null },
+      materi: { scene: null, camera: null, renderer: null, controls: null, contentGroup: null, autoRotate: true },
+      anatomy: { shape: 'cube', showVertex: true, showEdge: true, showFace: true },
+      compare: { shape: 'square', mode: '3D' },
+      industry: 'animation'
+    };
+
+    function createOrbitControlsSafely(camera, domElement) {
+      if (typeof THREE.OrbitControls === 'function') {
+        const ctrl = new THREE.OrbitControls(camera, domElement);
+        ctrl.enableDamping = true;
+        ctrl.dampingFactor = 0.08;
+        ctrl.enablePan = true;
+        ctrl.enableZoom = true;
+        return ctrl;
+      }
+      return null;
+    }
+
+    function buildAxisGizmo(length = 2.4) {
+      const axisGroup = new THREE.Group();
+      const axes = [
+        { dir: new THREE.Vector3(1, 0, 0), color: 0xef4444 },
+        { dir: new THREE.Vector3(0, 1, 0), color: 0x10b981 },
+        { dir: new THREE.Vector3(0, 0, 1), color: 0x0ea5e9 }
+      ];
+      axes.forEach(a => {
+        const arrow = new THREE.ArrowHelper(a.dir, new THREE.Vector3(0, 0, 0), length, a.color, 0.35, 0.22);
+        axisGroup.add(arrow);
+      });
+      return axisGroup;
+    }
+
+    function initHero3D() {
+      const container = document.getElementById('hero-3d-canvas');
+      if (!container || typeof THREE === 'undefined') return;
+
+      const width = Math.max(container.clientWidth, 260);
+      const height = Math.max(container.clientHeight, 260);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a);
+
+      const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+      camera.position.set(4.2, 3.4, 4.6);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+      scene.add(ambient);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+      dirLight.position.set(6, 10, 7);
+      scene.add(dirLight);
+
+      const grid = new THREE.GridHelper(8, 8, 0x334155, 0x1e293b);
+      scene.add(grid);
+      scene.add(buildAxisGizmo(2.2));
+
+      const group = new THREE.Group();
+      const boxGeo = new THREE.BoxGeometry(1.7, 1.7, 1.7);
+      const boxMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        roughness: 0.3,
+        metalness: 0.15
+      });
+      const boxMesh = new THREE.Mesh(boxGeo, boxMat);
+      const wire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(boxGeo),
+        new THREE.LineBasicMaterial({ color: 0xfbbf24 })
+      );
+      boxMesh.add(wire);
+      group.add(boxMesh);
+      scene.add(group);
+
+      const controls = createOrbitControlsSafely(camera, renderer.domElement);
+      if (controls) {
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.6;
+        controls.target.set(0, 0.2, 0);
+      }
+
+      ThreeEngine.hero = { scene, camera, renderer, controls, group, boxMesh, mode: null };
+    }
+
+    function triggerHeroTransformDemo(mode) {
+      AudioEngine.playClick();
+      const h = ThreeEngine.hero;
+      if (!h.boxMesh) return;
+      h.mode = mode;
+      h.boxMesh.position.set(0, 0, 0);
+      h.boxMesh.rotation.set(0, 0, 0);
+      h.boxMesh.scale.set(1, 1, 1);
+
+      const labels = {
+        grab: 'Shortcut G (Move/Grab): Menggeser objek di ruang 3D',
+        rotate: 'Shortcut R (Rotate): Memutar objek pada sumbu rotasi',
+        scale: 'Shortcut S (Scale): Mengubah skala ukuran objek'
+      };
+      showToast(labels[mode] || 'Transformasi 3D aktif', 'info');
+    }
+
+    function resetHeroCamera() {
+      AudioEngine.playClick();
+      const h = ThreeEngine.hero;
+      if (!h.camera) return;
+      h.mode = null;
+      h.camera.position.set(4.2, 3.4, 4.6);
+      if (h.boxMesh) {
+        h.boxMesh.position.set(0, 0, 0);
+        h.boxMesh.rotation.set(0, 0, 0);
+        h.boxMesh.scale.set(1, 1, 1);
+      }
+      if (h.controls) {
+        h.controls.target.set(0, 0.2, 0);
+        h.controls.update();
+      }
+    }
+
+    function initMateri3D() {
+      const container = document.getElementById('materi-3d-canvas');
+      if (!container || typeof THREE === 'undefined') return;
+
+      const width = Math.max(container.clientWidth, 280);
+      const height = Math.max(container.clientHeight, 300);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090d16);
+
+      const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+      camera.position.set(4.6, 3.8, 5.2);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+      keyLight.position.set(7, 11, 8);
+      scene.add(keyLight);
+
+      const grid = new THREE.GridHelper(10, 10, 0x334155, 0x1e293b);
+      scene.add(grid);
+      scene.add(buildAxisGizmo(2.6));
+
+      const contentGroup = new THREE.Group();
+      scene.add(contentGroup);
+
+      const controls = createOrbitControlsSafely(camera, renderer.domElement);
+      if (controls) {
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.4;
+        controls.target.set(0, 0.4, 0);
+      }
+
+      ThreeEngine.materi = { scene, camera, renderer, controls, contentGroup, autoRotate: true };
+      buildMateri3DScene(AppState.currentMateriTab);
+    }
+
+    function clearGroup(group) {
+      if (!group) return;
+      while (group.children.length > 0) {
+        const child = group.children[0];
+        group.remove(child);
+      }
+    }
+
+    function buildMateri3DScene(tabIndex) {
+      const m = ThreeEngine.materi;
+      if (!m.contentGroup || typeof THREE === 'undefined') return;
+      clearGroup(m.contentGroup);
+
+      const titles = [
+        'Simulasi Koordinat Ruang 3D & Volume (X, Y, Z)',
+        'Anatomi 3D Mesh (Vertex, Edge, Face)',
+        'Komparasi Interaktif Objek 2D vs 3D',
+        'Showcase 3D Industri Kreatif'
+      ];
+      const titleEl = document.getElementById('viewport-title');
+      if (titleEl) titleEl.textContent = titles[tabIndex] || titles[0];
+
+      if (tabIndex === 0) {
+        const sx = parseFloat(document.getElementById('slider-x')?.value || 2);
+        const sy = parseFloat(document.getElementById('slider-y')?.value || 2);
+        const sz = parseFloat(document.getElementById('slider-z')?.value || 2);
+
+        const geo = new THREE.BoxGeometry(sx, sy, sz);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x8b5cf6,
+          transparent: true,
+          opacity: 0.78,
+          roughness: 0.25
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.y = sy / 2;
+        const edges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color: 0xfde047 })
+        );
+        mesh.add(edges);
+        m.contentGroup.add(mesh);
+      } else if (tabIndex === 1) {
+        let baseGeo;
+        if (ThreeEngine.anatomy.shape === 'pyramid') {
+          baseGeo = new THREE.ConeGeometry(1.5, 2.2, 4);
+        } else if (ThreeEngine.anatomy.shape === 'prism') {
+          baseGeo = new THREE.CylinderGeometry(1.3, 1.3, 2.2, 3);
+        } else {
+          baseGeo = new THREE.BoxGeometry(2.0, 2.0, 2.0);
+        }
+
+        const nonIndexed = baseGeo.toNonIndexed();
+        const posAttr = nonIndexed.attributes.position;
+
+        const counts = {
+          cube: { v: 8, e: 12, f: 6 },
+          pyramid: { v: 5, e: 8, f: 5 },
+          prism: { v: 6, e: 9, f: 5 }
+        }[ThreeEngine.anatomy.shape] || { v: 8, e: 12, f: 6 };
+
+        const cv = document.getElementById('count-vertex');
+        const ce = document.getElementById('count-edge');
+        const cf = document.getElementById('count-face');
+        if (cv) cv.textContent = counts.v;
+        if (ce) ce.textContent = counts.e;
+        if (cf) cf.textContent = counts.f;
+
+        const meshGroup = new THREE.Group();
+        meshGroup.position.y = 1.25;
+
+        if (ThreeEngine.anatomy.showFace) {
+          const faceMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.55,
+            side: THREE.DoubleSide
+          });
+          meshGroup.add(new THREE.Mesh(nonIndexed, faceMat));
+        }
+
+        if (ThreeEngine.anatomy.showEdge) {
+          const wire = new THREE.LineSegments(
+            new THREE.EdgesGeometry(baseGeo),
+            new THREE.LineBasicMaterial({ color: 0xfbbf24 })
+          );
+          meshGroup.add(wire);
+        }
+
+        if (ThreeEngine.anatomy.showVertex) {
+          const uniquePts = [];
+          const seen = new Set();
+          for (let i = 0; i < posAttr.count; i++) {
+            const x = Number(posAttr.getX(i).toFixed(2));
+            const y = Number(posAttr.getY(i).toFixed(2));
+            const z = Number(posAttr.getZ(i).toFixed(2));
+            const key = `${x},${y},${z}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              uniquePts.push(new THREE.Vector3(x, y, z));
+            }
+          }
+          const vGeo = new THREE.SphereGeometry(0.12, 12, 12);
+          const vMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+          uniquePts.forEach(pt => {
+            const dot = new THREE.Mesh(vGeo, vMat);
+            dot.position.copy(pt);
+            meshGroup.add(dot);
+          });
+        }
+
+        m.contentGroup.add(meshGroup);
+      } else if (tabIndex === 2) {
+        const is3D = ThreeEngine.compare.mode === '3D';
+        const shape = ThreeEngine.compare.shape;
+        let geo;
+
+        if (shape === 'circle') {
+          geo = is3D ? new THREE.CylinderGeometry(1.3, 1.3, 2.0, 28) : new THREE.CircleGeometry(1.3, 28);
+        } else if (shape === 'triangle') {
+          geo = is3D ? new THREE.ConeGeometry(1.5, 2.1, 3) : new THREE.CircleGeometry(1.4, 3);
+        } else {
+          geo = is3D ? new THREE.BoxGeometry(2.0, 2.0, 2.0) : new THREE.PlaneGeometry(2.0, 2.0);
+        }
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: is3D ? 0x10b981 : 0xf59e0b,
+          side: THREE.DoubleSide,
+          roughness: 0.3
+        });
+        const obj = new THREE.Mesh(geo, mat);
+        obj.position.y = 1.25;
+        if (!is3D && shape === 'square') {
+          obj.rotation.y = 0.25;
+        }
+        m.contentGroup.add(obj);
+      } else if (tabIndex === 3) {
+        const mode = ThreeEngine.industry;
+        const showcase = new THREE.Group();
+        showcase.position.y = 1.1;
+
+        if (mode === 'animation') {
+          const head = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 24), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+          const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+          const eyeR = eyeL.clone();
+          eyeL.position.set(-0.35, 0.2, 0.92);
+          eyeR.position.set(0.35, 0.2, 0.92);
+          const earL = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.8, 12), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+          const earR = earL.clone();
+          earL.position.set(-0.75, 0.95, 0);
+          earR.position.set(0.75, 0.95, 0);
+          showcase.add(head, eyeL, eyeR, earL, earR);
+        } else if (mode === 'game') {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.65, 2.4), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+          cabin.position.set(0, 0.55, -0.15);
+          showcase.add(body, cabin);
+          const wGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.32, 16);
+          wGeo.rotateZ(Math.PI / 2);
+          const wMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+          [[-0.8, -0.35, 0.8], [0.8, -0.35, 0.8], [-0.8, -0.35, -0.8], [0.8, -0.35, -0.8]].forEach(pos => {
+            const w = new THREE.Mesh(wGeo, wMat);
+            w.position.set(pos[0], pos[1], pos[2]);
+            showcase.add(w);
+          });
+        } else if (mode === 'architecture') {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 1.8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+          base.position.y = -0.25;
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(1.95, 1.2, 4), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+          roof.position.y = 1.05;
+          roof.rotation.y = Math.PI / 4;
+          showcase.add(base, roof);
+        } else {
+          const visor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x6366f1 }));
+          const lens = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.55, 0.15), new THREE.MeshStandardMaterial({ color: 0x22d3ee }));
+          lens.position.z = 0.44;
+          showcase.add(visor, lens);
+        }
+
+        m.contentGroup.add(showcase);
+      }
+    }
+
+    function updateBoxDimensions() {
+      const sx = parseFloat(document.getElementById('slider-x')?.value || 2);
+      const sy = parseFloat(document.getElementById('slider-y')?.value || 2);
+      const sz = parseFloat(document.getElementById('slider-z')?.value || 2);
+
+      document.getElementById('val-scale-x').textContent = sx.toFixed(1);
+      document.getElementById('val-scale-y').textContent = sy.toFixed(1);
+      document.getElementById('val-scale-z').textContent = sz.toFixed(1);
+
+      const vol = Number((sx * sy * sz).toFixed(2));
+      document.getElementById('vol-formula').textContent = `${sx} × ${sy} × ${sz}`;
+      document.getElementById('vol-result').textContent = vol;
+
+      if (AppState.currentMateriTab === 0) {
+        buildMateri3DScene(0);
+      }
+    }
+
+    function setAnatomyShape(shape) {
+      AudioEngine.playClick();
+      ThreeEngine.anatomy.shape = shape;
+      ['cube', 'pyramid', 'prism'].forEach(s => {
+        const btn = document.getElementById(`shape-btn-${s}`);
+        if (btn) {
+          btn.className = s === shape
+            ? 'btn-tactile px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 bg-purplebrand text-white border-purple-700'
+            : 'btn-tactile px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 bg-white text-slate-700 border-slate-300';
+        }
+      });
+      buildMateri3DScene(1);
+    }
+
+    function toggleMeshComponent(comp) {
+      AudioEngine.playClick();
+      if (comp === 'vertex') ThreeEngine.anatomy.showVertex = !ThreeEngine.anatomy.showVertex;
+      if (comp === 'edge') ThreeEngine.anatomy.showEdge = !ThreeEngine.anatomy.showEdge;
+      if (comp === 'face') ThreeEngine.anatomy.showFace = !ThreeEngine.anatomy.showFace;
+      buildMateri3DScene(1);
+    }
+
+    function setCompareShape(shape) {
+      AudioEngine.playClick();
+      ThreeEngine.compare.shape = shape;
+      ['square', 'circle', 'triangle'].forEach(s => {
+        const btn = document.getElementById(`cmp-shape-${s}`);
+        if (btn) {
+          btn.className = s === shape
+            ? 'px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 bg-skybrand text-white border-sky-700'
+            : 'px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 bg-white text-slate-700 border-slate-300';
+        }
+      });
+      buildMateri3DScene(2);
+    }
+
+    function setDimensionMode(mode) {
+      AudioEngine.playClick();
+      ThreeEngine.compare.mode = mode;
+      const b2d = document.getElementById('btn-mode-2d');
+      const b3d = document.getElementById('btn-mode-3d');
+      if (mode === '2D') {
+        b2d.className = 'btn-tactile py-3.5 px-4 rounded-2xl font-display font-black text-sm sm:text-base border-2 flex items-center justify-center gap-2 bg-amberbrand text-slate-950 border-amber-600 shadow-btn-amber';
+        b3d.className = 'btn-tactile py-3.5 px-4 rounded-2xl font-display font-black text-sm sm:text-base border-2 flex items-center justify-center gap-2 bg-white text-slate-700 border-slate-300';
+      } else {
+        b3d.className = 'btn-tactile py-3.5 px-4 rounded-2xl font-display font-black text-sm sm:text-base border-2 flex items-center justify-center gap-2 bg-emeraldbrand text-white border-emerald-700 shadow-btn-emerald';
+        b2d.className = 'btn-tactile py-3.5 px-4 rounded-2xl font-display font-black text-sm sm:text-base border-2 flex items-center justify-center gap-2 bg-white text-slate-700 border-slate-300';
+      }
+      buildMateri3DScene(2);
+    }
+
+    function setIndustryShowcase(mode) {
+      AudioEngine.playClick();
+      ThreeEngine.industry = mode;
+      ['animation', 'game', 'architecture', 'vr'].forEach(mKey => {
+        const btn = document.getElementById(`ind-btn-${mKey}`);
+        if (btn) {
+          btn.className = mKey === mode
+            ? 'btn-tactile p-2.5 rounded-xl font-extrabold text-xs border-2 bg-purplebrand text-white border-purple-700'
+            : 'btn-tactile p-2.5 rounded-xl font-extrabold text-xs border-2 bg-white text-slate-700 border-slate-300';
+        }
+      });
+      buildMateri3DScene(3);
+    }
+
+    function setMateriCameraPreset(preset) {
+      AudioEngine.playClick();
+      const cam = ThreeEngine.materi.camera;
+      const ctrl = ThreeEngine.materi.controls;
+      if (!cam) return;
+      if (preset === 'front') cam.position.set(0, 1.3, 6.2);
+      else if (preset === 'top') cam.position.set(0.01, 7.2, 0.01);
+      else cam.position.set(4.6, 3.8, 5.2);
+      if (ctrl) ctrl.update();
+    }
+
+    function toggleMateriAutoRotate() {
+      AudioEngine.playClick();
+      const m = ThreeEngine.materi;
+      m.autoRotate = !m.autoRotate;
+      if (m.controls) m.controls.autoRotate = m.autoRotate;
+      const btn = document.getElementById('btn-autorotate');
+      if (btn) {
+        btn.textContent = m.autoRotate ? 'Putar: On' : 'Putar: Off';
+        btn.className = m.autoRotate
+          ? 'px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-bold'
+          : 'px-2.5 py-1 rounded-lg bg-slate-700 text-slate-300 text-xs font-bold';
+      }
+    }
+
+    function switchMateriTab(index, playSound = true) {
+      if (playSound) AudioEngine.playClick();
+      AppState.currentMateriTab = index;
+
+      for (let i = 0; i < 4; i++) {
+        const tabBtn = document.getElementById(`materi-tab-${i}`);
+        const contentDiv = document.getElementById(`content-sub-${i}`);
+        const ctrlDiv = document.getElementById(`ctrl-sub-${i}`);
+        const subNav = document.querySelector(`[data-subnav="${i}"]`);
+
+        if (tabBtn) {
+          tabBtn.className = i === index
+            ? 'materi-tab-btn btn-tactile flex-1 min-w-[140px] py-3 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 border-2 transition-all bg-skybrand text-white border-sky-700 shadow-sm'
+            : 'materi-tab-btn btn-tactile flex-1 min-w-[140px] py-3 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
+        }
+        if (contentDiv) contentDiv.classList.toggle('hidden', i !== index);
+        if (ctrlDiv) ctrlDiv.classList.toggle('hidden', i !== index);
+        if (subNav) {
+          subNav.className = i === index
+            ? 'subnav-btn w-full text-left px-3 py-2 rounded-xl text-xs font-extrabold flex items-center justify-between transition-colors bg-purple-100 text-purple-900'
+            : 'subnav-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition-colors text-slate-600 hover:bg-slate-100';
+        }
+      }
+
+      buildMateri3DScene(index);
+      updateProgressUI();
+    }
+
+    function markCurrentMateriComplete() {
+      AudioEngine.playCorrect();
+      AppState.materiCompleted[AppState.currentMateriTab] = true;
+      saveState();
+      showToast('Materi ditandai selesai! Progres belajarmu bertambah 🎉', 'success');
+    }
+
+    function nextMateriStep() {
+      if (AppState.currentMateriTab < 3) {
+        switchMateriTab(AppState.currentMateriTab + 1);
+      } else {
+        navigateTo('asesmen');
+      }
+    }
+
+    function resizeAllRenderers() {
+      const heroContainer = document.getElementById('hero-3d-canvas');
+      if (heroContainer && ThreeEngine.hero.renderer && ThreeEngine.hero.camera) {
+        const w = Math.max(heroContainer.clientWidth, 200);
+        const h = Math.max(heroContainer.clientHeight, 200);
+        ThreeEngine.hero.camera.aspect = w / h;
+        ThreeEngine.hero.camera.updateProjectionMatrix();
+        ThreeEngine.hero.renderer.setSize(w, h);
+      }
+
+      const matContainer = document.getElementById('materi-3d-canvas');
+      if (matContainer && ThreeEngine.materi.renderer && ThreeEngine.materi.camera) {
+        const w = Math.max(matContainer.clientWidth, 200);
+        const h = Math.max(matContainer.clientHeight, 240);
+        ThreeEngine.materi.camera.aspect = w / h;
+        ThreeEngine.materi.camera.updateProjectionMatrix();
+        ThreeEngine.materi.renderer.setSize(w, h);
+      }
+    }
+
+    function animateThreeLoop(time) {
+      const t = (time || 0) * 0.001;
+
+      if (ThreeEngine.hero.renderer && ThreeEngine.hero.scene && ThreeEngine.hero.camera) {
+        if (ThreeEngine.hero.boxMesh) {
+          if (ThreeEngine.hero.mode === 'grab') {
+            ThreeEngine.hero.boxMesh.position.x = Math.sin(t * 2.5) * 0.9;
+          } else if (ThreeEngine.hero.mode === 'rotate') {
+            ThreeEngine.hero.boxMesh.rotation.y += 0.03;
+            ThreeEngine.hero.boxMesh.rotation.x += 0.015;
+          } else if (ThreeEngine.hero.mode === 'scale') {
+            const s = 1 + Math.sin(t * 3) * 0.25;
+            ThreeEngine.hero.boxMesh.scale.set(s, s, s);
+          }
+        }
+        if (ThreeEngine.hero.controls) ThreeEngine.hero.controls.update();
+        ThreeEngine.hero.renderer.render(ThreeEngine.hero.scene, ThreeEngine.hero.camera);
+      }
+
+      if (ThreeEngine.materi.renderer && ThreeEngine.materi.scene && ThreeEngine.materi.camera) {
+        if (ThreeEngine.materi.controls) ThreeEngine.materi.controls.update();
+        ThreeEngine.materi.renderer.render(ThreeEngine.materi.scene, ThreeEngine.materi.camera);
+      }
+
+      requestAnimationFrame(animateThreeLoop);
+    }
+
+    /* =========================================================================
+       5. ASESMEN: 10 SOAL PILIHAN GANDA & FILL IN THE BLANK
+    ========================================================================= */
+    const quizQuestions = [
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold">Konsep Ruang 3D • XYZ</span>',
+        question: 'Sumbu koordinat berwarna biru pada ruang 3D yang menunjukkan kedalaman (maju-mundur / ketebalan) adalah sumbu...',
+        options: ['Sumbu X', 'Sumbu Y', 'Sumbu Z', 'Sumbu W'],
+        correct: 2,
+        explanation: 'Dalam konvensi ruang 3D: X (Merah) = Lebar/Kanan-Kiri, Y (Hijau) = Tinggi/Atas-Bawah, dan Z (Biru) = Kedalaman/Depan-Belakang.'
+      },
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-extrabold">Anatomi 3D Mesh</span>',
+        question: 'Elemen pembentuk 3D mesh yang berupa satu titik koordinat sudut di ruang 3D disebut...',
+        options: ['Vertex', 'Edge', 'Face', 'UV Map'],
+        correct: 0,
+        explanation: 'Vertex adalah titik sudut tunggal berkoordinat (X, Y, Z) pada sebuah objek 3D mesh.'
+      },
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-extrabold">Anatomi 3D Mesh</span>',
+        question: 'Garis lurus yang menghubungkan dua buah Vertex dan membentuk kerangka rusuk objek disebut...',
+        options: ['Face', 'Edge', 'Normal', 'Pivot'],
+        correct: 1,
+        explanation: 'Edge adalah garis rusuk yang menyatukan dua Vertex sehingga membentuk kerangka wireframe.'
+      },
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">Perbandingan 2D vs 3D</span>',
+        question: 'Perbedaan paling mendasar antara objek 2D (bidang datar) dan objek 3D (bervolume) adalah...',
+        options: [
+          'Objek 2D tidak bisa diberi warna',
+          'Objek 3D memiliki kedalaman (sumbu Z) dan volume ruang',
+          'Objek 3D hanya dapat dilihat dari satu sisi saja',
+          'Objek 2D selalu lebih besar dari objek 3D'
+        ],
+        correct: 1,
+        explanation: 'Objek 3D memiliki 3 dimensi (X, Y, Z) sehingga bervolume dan dapat diamati dari berbagai sudut pandang.'
+      },
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold">UI Blender 3D</span>',
+        question: 'Komponen utama User Interface Blender 3D yang menampilkan daftar hierarki seluruh objek dan koleksi dalam scene adalah...',
+        options: ['Outliner', 'Timeline', 'Compositor', 'UV Editor'],
+        correct: 0,
+        explanation: 'Outliner berfungsi menampilkan dan mengelola struktur hierarki objek, lampu, kamera, dan koleksi di dalam scene.'
+      },
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-extrabold">UI Blender 3D</span>',
+        question: 'Panel pada antarmuka Blender 3D yang digunakan untuk mengatur parameter material, modifier, render, dan properti objek adalah...',
+        options: ['Properties', 'Info Bar', 'Status Bar', 'Splash Screen'],
+        correct: 0,
+        explanation: 'Properties editor berisi tab pengaturan objek, material, modifier, tekstur, dan render.'
+      },
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">Navigasi Ruang 3D</span>',
+        question: 'Gerakan menggeser posisi kamera secara sejajar (kiri-kanan / atas-bawah) tanpa memutar sudut pandang disebut...',
+        options: ['Orbit', 'Pan', 'Extrude', 'Bevel'],
+        correct: 1,
+        explanation: 'Pan menggeser kamera sejajar bidang pandang (misalnya Shift + Middle Mouse Button atau geser 2 jari).'
+      },
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">Transformasi Shortcut (G, R, S)</span>',
+        question: 'Shortcut keyboard pada Blender 3D untuk melakukan transformasi Scale (mengubah skala ukuran objek) adalah...',
+        options: ['G', 'R', 'S', 'X'],
+        correct: 2,
+        explanation: 'G = Grab/Move (geser), R = Rotate (putar), dan S = Scale (ubah ukuran).'
+      },
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">Transformasi Shortcut (G, R, S)</span>',
+        question: 'Jika ingin memutar objek 3D menggunakan shortcut R lalu mengunci putaran hanya pada sumbu Z, tombol lanjutan yang ditekan adalah...',
+        options: ['Z', 'Space', 'Tab', 'Alt'],
+        correct: 0,
+        explanation: 'Menekan R diikuti Z membatasi rotasi objek hanya pada sumbu Z.'
+      },
+      {
+        stimulus: '<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">Industri Kreatif SMK</span>',
+        question: 'Berikut ini yang merupakan contoh penerapan objek 3D dalam industri kreatif dan kehidupan sehari-hari siswa SMK adalah...',
+        options: [
+          'Film animasi 3D, aset video game, simulasi arsitektur, dan AR/VR',
+          'Mengetik dokumen teks biasa tanpa gambar',
+          'Menghitung kalkulasi akuntansi di kertas',
+          'Merekam suara radio AM saja'
+        ],
+        correct: 0,
+        explanation: 'Objek 3D banyak digunakan pada film animasi, game, visualisasi arsitektur, produk, dan aplikasi AR/VR.'
+      }
+    ];
+
+    let quizState = {
+      currentIndex: 0,
+      correctCount: 0,
+      answered: false
+    };
+
+    function switchAsesmenTab(tab) {
+      AudioEngine.playClick();
+      const pgPanel = document.getElementById('asesmen-panel-pg');
+      const fitbPanel = document.getElementById('asesmen-panel-fitb');
+      const tabPg = document.getElementById('asesmen-tab-pg');
+      const tabFitb = document.getElementById('asesmen-tab-fitb');
+
+      if (tab === 'pg') {
+        pgPanel.classList.remove('hidden');
+        fitbPanel.classList.add('hidden');
+        tabPg.className = 'btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm bg-purplebrand text-white shadow-sm';
+        tabFitb.className = 'btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm text-slate-700 hover:bg-white';
+      } else {
+        pgPanel.classList.add('hidden');
+        fitbPanel.classList.remove('hidden');
+        tabFitb.className = 'btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm bg-emeraldbrand text-white shadow-sm';
+        tabPg.className = 'btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm text-slate-700 hover:bg-white';
+        renderFitbQuestions();
+      }
+    }
+
+    function startQuiz() {
+      quizState = { currentIndex: 0, correctCount: 0, answered: false };
+      document.getElementById('quiz-active-view').classList.remove('hidden');
+      document.getElementById('quiz-result-view').classList.add('hidden');
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const q = quizQuestions[quizState.currentIndex];
+      quizState.answered = false;
+
+      document.getElementById('quiz-counter').textContent = `Soal ${quizState.currentIndex + 1} dari ${quizQuestions.length}`;
+      document.getElementById('quiz-progress-fill').style.width = `${((quizState.currentIndex + 1) / quizQuestions.length) * 100}%`;
+      document.getElementById('quiz-live-score').textContent = `Benar: ${quizState.correctCount}/${quizQuestions.length}`;
+
+      document.getElementById('quiz-visual-stimulus').innerHTML = q.stimulus;
+      document.getElementById('quiz-question-text').textContent = q.question;
+      document.getElementById('quiz-feedback-box').classList.add('hidden');
+
+      const optionsContainer = document.getElementById('quiz-options-list');
+      optionsContainer.innerHTML = '';
+
+      const letters = ['A', 'B', 'C', 'D'];
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'quiz-opt-btn btn-tactile w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-skybrand hover:bg-sky-50 font-bold text-xs sm:text-sm text-slate-800 flex items-center gap-3.5 transition-all';
+        btn.innerHTML = `
+          <span class="w-9 h-9 rounded-xl bg-slate-100 border border-slate-300 font-display font-black text-slate-700 flex items-center justify-center shrink-0">${letters[idx]}</span>
+          <span class="flex-1">${optText}</span>
+        `;
+        btn.onclick = () => handleQuizAnswer(idx);
+        optionsContainer.appendChild(btn);
+      });
+    }
+
+    function handleQuizAnswer(selectedIdx) {
+      if (quizState.answered) return;
+      quizState.answered = true;
+
+      const q = quizQuestions[quizState.currentIndex];
+      const isCorrect = selectedIdx === q.correct;
+      if (isCorrect) {
+        quizState.correctCount++;
+        AudioEngine.playCorrect();
+      } else {
+        AudioEngine.playWrong();
+      }
+
+      document.getElementById('quiz-live-score').textContent = `Benar: ${quizState.correctCount}/${quizQuestions.length}`;
+
+      const buttons = document.querySelectorAll('.quiz-opt-btn');
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === q.correct) {
+          btn.className = 'w-full text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 font-extrabold text-xs sm:text-sm text-emerald-950 flex items-center gap-3.5';
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.className = 'w-full text-left p-4 rounded-2xl border-2 border-rose-500 bg-rose-50 font-bold text-xs sm:text-sm text-rose-950 flex items-center gap-3.5';
+        } else {
+          btn.className = 'w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 opacity-60 font-medium text-xs sm:text-sm text-slate-500 flex items-center gap-3.5';
+        }
+      });
+
+      const fbBox = document.getElementById('quiz-feedback-box');
+      fbBox.classList.remove('hidden');
+      fbBox.className = isCorrect
+        ? 'rounded-2xl p-4 sm:p-5 border-2 border-emerald-300 bg-emerald-50 text-emerald-900 animate-pop'
+        : 'rounded-2xl p-4 sm:p-5 border-2 border-rose-300 bg-rose-50 text-rose-900 animate-pop';
+
+      document.getElementById('quiz-feedback-icon').textContent = isCorrect ? '🎉' : '💡';
+      document.getElementById('quiz-feedback-title').textContent = isCorrect ? 'Jawaban Tepat!' : 'Belum Tepat, Simak Penjelasannya:';
+      document.getElementById('quiz-feedback-desc').textContent = q.explanation;
+
+      const nextBtn = document.getElementById('btn-quiz-next');
+      nextBtn.textContent = quizState.currentIndex < quizQuestions.length - 1 ? 'Soal Berikutnya ➔' : 'Lihat Hasil Asesmen 🏆';
+    }
+
+    function nextQuizQuestion() {
+      AudioEngine.playClick();
+      if (quizState.currentIndex < quizQuestions.length - 1) {
+        quizState.currentIndex++;
+        renderQuizQuestion();
+      } else {
+        finishQuiz();
+      }
+    }
+
+    function finishQuiz() {
+      const score = Math.round((quizState.correctCount / quizQuestions.length) * 100);
+      if (AppState.bestQuizScore === null || score > AppState.bestQuizScore) {
+        AppState.bestQuizScore = score;
+        saveState();
+      }
+
+      document.getElementById('quiz-active-view').classList.add('hidden');
+      document.getElementById('quiz-result-view').classList.remove('hidden');
+
+      document.getElementById('quiz-final-score').textContent = score;
+      document.getElementById('quiz-stat-correct').textContent = quizState.correctCount;
+      document.getElementById('quiz-stat-wrong').textContent = quizQuestions.length - quizState.correctCount;
+
+      const passed = score >= 80;
+      const badge = document.getElementById('quiz-result-badge');
+      const emoji = document.getElementById('quiz-result-emoji');
+      const msg = document.getElementById('quiz-result-message');
+
+      if (passed) {
+        emoji.textContent = '🏆';
+        badge.textContent = '✅ TUNTAS KOMPETENSI (≥ 80%)';
+        badge.className = 'inline-block px-4 py-1.5 rounded-full text-xs sm:text-sm font-black uppercase tracking-wider mb-2 bg-emerald-100 text-emerald-800 border border-emerald-300';
+        msg.textContent = 'Hebat! Kamu telah melampaui batas ketuntasan minimal 80% pada asesmen pilihan ganda.';
+        AudioEngine.playFanfare();
+        launchConfetti();
+      } else {
+        emoji.textContent = '💪';
+        badge.textContent = '⚠️ PERLU LATIHAN TAMBAHAN (< 80%)';
+        badge.className = 'inline-block px-4 py-1.5 rounded-full text-xs sm:text-sm font-black uppercase tracking-wider mb-2 bg-amber-100 text-amber-800 border border-amber-300';
+        msg.textContent = 'Ayo ulangi materi dan kerjakan kembali 10 soal pilihan ganda agar mencapai nilai minimal 80%!';
+      }
+    }
+
+    /* --- Fill in the Blank --- */
+    const fitbItems = [
+      {
+        prefix: 'Sumbu koordinat berwarna merah yang mengatur lebar (kiri-kanan) pada ruang 3D adalah sumbu',
+        suffix: '.',
+        answers: ['x', 'sumbu x'],
+        display: 'X',
+        hint: 'Huruf pertama koordinat kartesius/3D (Merah).'
+      },
+      {
+        prefix: 'Titik sudut pembentuk objek 3D mesh berkoordinat (X, Y, Z) disebut',
+        suffix: '.',
+        answers: ['vertex', 'vertices'],
+        display: 'Vertex',
+        hint: 'Diawali huruf V (jamaknya: Vertices).'
+      },
+      {
+        prefix: 'Garis rusuk yang menghubungkan dua vertex pada 3D mesh disebut',
+        suffix: '.',
+        answers: ['edge', 'edges'],
+        display: 'Edge',
+        hint: 'Diawali huruf E.'
+      },
+      {
+        prefix: 'Bidang permukaan tertutup yang dibentuk oleh beberapa edge disebut',
+        suffix: ' atau poligon.',
+        answers: ['face', 'faces'],
+        display: 'Face',
+        hint: 'Diawali huruf F.'
+      },
+      {
+        prefix: 'Komponen UI Blender 3D yang menampilkan daftar hierarki seluruh objek di scene adalah',
+        suffix: '.',
+        answers: ['outliner'],
+        display: 'Outliner',
+        hint: 'Biasanya berada di pojok kanan atas layar Blender.'
+      },
+      {
+        prefix: 'Shortcut keyboard pada Blender 3D untuk menggeser / memindahkan objek (Grab / Move) adalah tombol',
+        suffix: '.',
+        answers: ['g'],
+        display: 'G',
+        hint: 'Singkatan dari Grab.'
+      },
+      {
+        prefix: 'Shortcut keyboard pada Blender 3D untuk memutar objek (Rotate) adalah tombol',
+        suffix: '.',
+        answers: ['r'],
+        display: 'R',
+        hint: 'Huruf awal dari Rotate.'
+      },
+      {
+        prefix: 'Shortcut keyboard pada Blender 3D untuk mengubah ukuran objek (Scale) adalah tombol',
+        suffix: '.',
+        answers: ['s'],
+        display: 'S',
+        hint: 'Huruf awal dari Scale.'
+      }
+    ];
+
+    function renderFitbQuestions() {
+      const container = document.getElementById('fitb-questions-container');
+      if (!container) return;
+
+      container.innerHTML = fitbItems.map((item, idx) => `
+        <div class="p-4 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-black uppercase text-purplebrand">Soal Isian #${idx + 1}</span>
+            <button type="button" onclick="toggleFitbHint(${idx})"
+              class="px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold border border-amber-300">
+              💡 Petunjuk
+            </button>
+          </div>
+          <p class="text-sm font-bold text-slate-800 leading-relaxed">
+            ${item.prefix}
+            <input type="text" id="fitb-input-${idx}" placeholder="Ketik jawaban..."
+              onkeydown="if(event.key==='Enter'){checkSingleFitb(${idx});}"
+              class="mx-1 inline-block w-36 sm:w-44 px-3 py-1.5 rounded-xl border-2 border-slate-300 focus:border-purplebrand bg-white text-slate-900 font-extrabold text-sm outline-none" />
+            ${item.suffix}
+          </p>
+          <p id="fitb-hint-${idx}" class="hidden text-xs font-semibold text-amber-800 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
+            Petunjuk: ${item.hint}
+          </p>
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" onclick="checkSingleFitb(${idx})"
+              class="btn-tactile px-3.5 py-1.5 rounded-xl bg-skybrand text-white text-xs font-extrabold shadow-sm">
+              Cek Jawaban
+            </button>
+            <span id="fitb-result-${idx}" class="text-xs font-extrabold"></span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleFitbHint(idx) {
+      AudioEngine.playClick();
+      const hintEl = document.getElementById(`fitb-hint-${idx}`);
+      if (hintEl) hintEl.classList.toggle('hidden');
+    }
+
+    function checkSingleFitb(idx) {
+      const item = fitbItems[idx];
+      const inputEl = document.getElementById(`fitb-input-${idx}`);
+      const resEl = document.getElementById(`fitb-result-${idx}`);
+      if (!item || !inputEl || !resEl) return false;
+
+      const val = inputEl.value.trim().toLowerCase();
+      const isCorrect = item.answers.includes(val);
+
+      if (isCorrect) {
+        AudioEngine.playCorrect();
+        inputEl.className = 'mx-1 inline-block w-36 sm:w-44 px-3 py-1.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-extrabold text-sm outline-none';
+        resEl.className = 'text-xs font-extrabold text-emerald-700';
+        resEl.textContent = `✅ Benar (${item.display})`;
+        return true;
+      } else {
+        AudioEngine.playWrong();
+        inputEl.className = 'mx-1 inline-block w-36 sm:w-44 px-3 py-1.5 rounded-xl border-2 border-rose-500 bg-rose-50 text-rose-900 font-extrabold text-sm outline-none';
+        resEl.className = 'text-xs font-extrabold text-rose-700';
+        resEl.textContent = `❌ Jawaban tepat: ${item.display}`;
+        return false;
+      }
+    }
+
+    function checkAllFitb() {
+      let correctTotal = 0;
+      fitbItems.forEach((_, idx) => {
+        if (checkSingleFitb(idx)) correctTotal++;
+      });
+
+      const badge = document.getElementById('fitb-score-badge');
+      const summary = document.getElementById('fitb-summary-text');
+      const pct = Math.round((correctTotal / fitbItems.length) * 100);
+
+      if (badge) badge.textContent = `Skor: ${correctTotal} / ${fitbItems.length} (${pct}%)`;
+      if (summary) {
+        summary.textContent = pct >= 80
+          ? `🎉 Tuntas Fill in the Blank (${pct}% ≥ 80%)!`
+          : `Terjawab benar ${correctTotal} dari ${fitbItems.length} soal (${pct}%). Coba periksa kembali!`;
+      }
+
+      if (pct >= 80) {
+        AudioEngine.playFanfare();
+        launchConfetti();
+      }
+    }
+
+    function resetFitb() {
+      AudioEngine.playClick();
+      renderFitbQuestions();
+      const badge = document.getElementById('fitb-score-badge');
+      const summary = document.getElementById('fitb-summary-text');
+      if (badge) badge.textContent = `Skor: 0 / ${fitbItems.length}`;
+      if (summary) summary.textContent = '';
+    }
+
+    /* =========================================================================
+       6. MENU MINI GAME (MODE 1: KLASIFIKASI 2D VS 3D & MODE 2: G-R-S & UI)
+    ========================================================================= */
+    function switchMiniGameMode(mode) {
+      AudioEngine.playClick();
+      const pClassify = document.getElementById('minigame-panel-classify');
+      const pShortcut = document.getElementById('minigame-panel-shortcut');
+      const tClassify = document.getElementById('mg-tab-classify');
+      const tShortcut = document.getElementById('mg-tab-shortcut');
+
+      if (mode === 'classify') {
+        pClassify.classList.remove('hidden');
+        pShortcut.classList.add('hidden');
+        tClassify.className = 'btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm bg-emeraldbrand text-white shadow-sm';
+        tShortcut.className = 'btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm text-slate-700 hover:bg-white';
+      } else {
+        pClassify.classList.add('hidden');
+        pShortcut.classList.remove('hidden');
+        tShortcut.className = 'btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm bg-purplebrand text-white shadow-sm';
+        tClassify.className = 'btn-tactile px-4 py-2.5 rounded-xl font-display font-black text-xs sm:text-sm text-slate-700 hover:bg-white';
+      }
+    }
+
+    const gameItemsPool = [
+      { name: 'Kubus Rubik', emoji: '🎲', clue: 'Memiliki panjang, lebar, dan tinggi serta dapat diputar dari segala arah.', type: '3D' },
+      { name: 'Poster Film 2D', emoji: '🖼️', clue: 'Karya cetak bidang datar pada permukaan kertas/layar (sumbu X & Y).', type: '2D' },
+      { name: 'Bola Basket', emoji: '🏀', clue: 'Bangun ruang bulat bervolume yang memantul di ruang 3 dimensi.', type: '3D' },
+      { name: 'Komik Strip Cetak', emoji: '📖', clue: 'Ilustrasi panel datar pada halaman buku tanpa kedalaman ruang nyata.', type: '2D' },
+      { name: 'Maket Gedung 3D', emoji: '🏢', clue: 'Model bangunan bervolume dengan tinggi, lebar, dan kedalaman.', type: '3D' },
+      { name: 'Logo Vektor Datar', emoji: '💠', clue: 'Bentuk geometris datar 2 dimensi pada bidang X-Y.', type: '2D' },
+      { name: 'Karakter Game 3D', emoji: '🤖', clue: 'Model mesh bervolume yang dapat di-orbit 360° di viewport.', type: '3D' },
+      { name: 'Denah Kertas Datar', emoji: '🗺️', clue: 'Gambar sketsa bidang datar dua dimensi di atas kertas.', type: '2D' }
+    ];
+
+    let gameState = {
+      items: [],
+      index: 0,
+      score: 0,
+      combo: 0,
+      correct: 0,
+      timeLeft: 35,
+      timerId: null,
+      locked: false
+    };
+
+    function startMiniGame() {
+      AudioEngine.playClick();
+      if (gameState.timerId) clearInterval(gameState.timerId);
+
+      const shuffled = [...gameItemsPool].sort(() => Math.random() - 0.5);
+      gameState = {
+        items: shuffled,
+        index: 0,
+        score: 0,
+        combo: 0,
+        correct: 0,
+        timeLeft: 35,
+        timerId: null,
+        locked: false
+      };
+
+      document.getElementById('game-start-view').classList.add('hidden');
+      document.getElementById('game-end-view').classList.add('hidden');
+      document.getElementById('game-play-view').classList.remove('hidden');
+
+      renderGameItem();
+      gameState.timerId = setInterval(() => {
+        gameState.timeLeft--;
+        const timerEl = document.getElementById('game-timer');
+        if (timerEl) timerEl.textContent = `${gameState.timeLeft}s`;
+        if (gameState.timeLeft <= 0) {
+          finishMiniGame();
+        }
+      }, 1000);
+    }
+
+    function renderGameItem() {
+      const item = gameState.items[gameState.index];
+      gameState.locked = false;
+      document.getElementById('game-item-counter').textContent = `${gameState.index + 1} / ${gameState.items.length}`;
+      document.getElementById('game-timer').textContent = `${gameState.timeLeft}s`;
+      document.getElementById('game-combo').textContent = `🔥 ${gameState.combo}x`;
+      document.getElementById('game-score').textContent = gameState.score;
+
+      document.getElementById('game-item-visual').textContent = item.emoji;
+      document.getElementById('game-item-name').textContent = item.name;
+      document.getElementById('game-item-clue').textContent = item.clue;
+      document.getElementById('game-instant-feedback').classList.add('hidden');
+    }
+
+    function answerMiniGame(chosenType) {
+      if (gameState.locked) return;
+      gameState.locked = true;
+
+      const item = gameState.items[gameState.index];
+      const fb = document.getElementById('game-instant-feedback');
+      fb.classList.remove('hidden');
+
+      if (chosenType === item.type) {
+        gameState.correct++;
+        gameState.combo++;
+        const gained = 100 + (gameState.combo - 1) * 25;
+        gameState.score += gained;
+        AudioEngine.playCorrect();
+        fb.className = 'mt-4 py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm animate-pop bg-emerald-100 text-emerald-900 border border-emerald-300';
+        fb.textContent = `✅ Benar! Objek ${item.type} (+${gained} poin)`;
+      } else {
+        gameState.combo = 0;
+        AudioEngine.playWrong();
+        fb.className = 'mt-4 py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm animate-pop bg-rose-100 text-rose-900 border border-rose-300';
+        fb.textContent = `❌ Kurang tepat! ${item.name} adalah Objek ${item.type}`;
+      }
+
+      document.getElementById('game-combo').textContent = `🔥 ${gameState.combo}x`;
+      document.getElementById('game-score').textContent = gameState.score;
+
+      setTimeout(() => {
+        if (gameState.index < gameState.items.length - 1) {
+          gameState.index++;
+          renderGameItem();
+        } else {
+          finishMiniGame();
+        }
+      }, 750);
+    }
+
+    function finishMiniGame() {
+      if (gameState.timerId) clearInterval(gameState.timerId);
+      document.getElementById('game-play-view').classList.add('hidden');
+      document.getElementById('game-end-view').classList.remove('hidden');
+
+      document.getElementById('game-final-points').textContent = gameState.score;
+      document.getElementById('game-final-accuracy').textContent = `Ketepatan: ${gameState.correct}/${gameState.items.length} Objek`;
+
+      if (gameState.score > AppState.bestGameScore) {
+        AppState.bestGameScore = gameState.score;
+        saveState();
+      }
+      if (gameState.correct >= 6) {
+        AudioEngine.playFanfare();
+        launchConfetti();
+      }
+    }
+
+    /* --- Mode Game 2: Tantangan G-R-S, Navigasi & UI --- */
+    const shortcutChallenges = [
+      { tag: 'TRANSFORMASI G / R / S', prompt: 'Kamu ingin menggeser posisi kubus ke arah kanan pada 3D Viewport. Shortcut yang tepat adalah...', options: ['G (Grab / Move)', 'R (Rotate)', 'S (Scale)', 'X (Delete)'], answer: 0 },
+      { tag: 'TRANSFORMASI G / R / S', prompt: 'Kamu ingin memperbesar ukuran objek 3D secara merata. Shortcut yang digunakan adalah...', options: ['G', 'R', 'S (Scale)', 'Shift + D'], answer: 2 },
+      { tag: 'TRANSFORMASI G / R / S', prompt: 'Kamu ingin memutar arah hadap model 3D. Shortcut yang ditekan adalah...', options: ['R (Rotate)', 'G (Move)', 'S (Scale)', 'H (Hide)'], answer: 0 },
+      { tag: 'NAVIGASI RUANG 3D', prompt: 'Navigasi untuk memutar sudut pandang kamera mengelilingi objek 3D disebut...', options: ['Orbit', 'Extrude', 'Subdivide', 'Shade Smooth'], answer: 0 },
+      { tag: 'NAVIGASI RUANG 3D', prompt: 'Navigasi untuk mendekatkan atau menjauhkan pandangan kamera dari objek disebut...', options: ['Zoom', 'Pan', 'Loop Cut', 'Mirror'], answer: 0 },
+      { tag: 'UI BLENDER 3D', prompt: 'Panel untuk melihat daftar hierarki objek, koleksi, lampu, dan kamera adalah...', options: ['Outliner', 'Timeline', 'Graph Editor', 'Shader Editor'], answer: 0 },
+      { tag: 'UI BLENDER 3D', prompt: 'Panel untuk mengubah nilai Material, Modifier, atau pengaturan Render objek adalah...', options: ['Properties', 'Outliner', 'Header', 'Splash'], answer: 0 },
+      { tag: 'UI BLENDER 3D', prompt: 'Area utama tempat melihat, menavigasi, dan menyunting objek 3D secara langsung adalah...', options: ['3D Viewport', 'Text Editor', 'Preferences', 'File Browser'], answer: 0 }
+    ];
+
+    let scState = {
+      items: [],
+      index: 0,
+      score: 0,
+      combo: 0,
+      correct: 0,
+      timeLeft: 40,
+      timerId: null,
+      locked: false
+    };
+
+    function startShortcutGame() {
+      AudioEngine.playClick();
+      if (scState.timerId) clearInterval(scState.timerId);
+
+      scState = {
+        items: [...shortcutChallenges].sort(() => Math.random() - 0.5),
+        index: 0,
+        score: 0,
+        combo: 0,
+        correct: 0,
+        timeLeft: 40,
+        timerId: null,
+        locked: false
+      };
+
+      document.getElementById('scgame-start-view').classList.add('hidden');
+      document.getElementById('scgame-end-view').classList.add('hidden');
+      document.getElementById('scgame-play-view').classList.remove('hidden');
+
+      renderShortcutItem();
+      scState.timerId = setInterval(() => {
+        scState.timeLeft--;
+        const el = document.getElementById('scgame-timer');
+        if (el) el.textContent = `${scState.timeLeft}s`;
+        if (scState.timeLeft <= 0) finishShortcutGame();
+      }, 1000);
+    }
+
+    function renderShortcutItem() {
+      const item = scState.items[scState.index];
+      scState.locked = false;
+
+      document.getElementById('scgame-counter').textContent = `${scState.index + 1} / ${scState.items.length}`;
+      document.getElementById('scgame-timer').textContent = `${scState.timeLeft}s`;
+      document.getElementById('scgame-combo').textContent = `🔥 ${scState.combo}x`;
+      document.getElementById('scgame-score').textContent = scState.score;
+
+      document.getElementById('scgame-category-tag').textContent = item.tag;
+      document.getElementById('scgame-prompt').textContent = item.prompt;
+      document.getElementById('scgame-feedback').classList.add('hidden');
+
+      const choicesEl = document.getElementById('scgame-choices');
+      choicesEl.innerHTML = '';
+      item.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-tactile p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-purplebrand hover:bg-purple-50 font-extrabold text-xs sm:text-sm text-slate-800 text-left';
+        btn.textContent = opt;
+        btn.onclick = () => answerShortcutGame(idx);
+        choicesEl.appendChild(btn);
+      });
+    }
+
+    function answerShortcutGame(idx) {
+      if (scState.locked) return;
+      scState.locked = true;
+
+      const item = scState.items[scState.index];
+      const fb = document.getElementById('scgame-feedback');
+      fb.classList.remove('hidden');
+
+      if (idx === item.answer) {
+        scState.correct++;
+        scState.combo++;
+        const pts = 100 + (scState.combo - 1) * 25;
+        scState.score += pts;
+        AudioEngine.playCorrect();
+        fb.className = 'py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm animate-pop bg-emerald-100 text-emerald-900 border border-emerald-300';
+        fb.textContent = `✅ Tepat! (${item.options[item.answer]}) +${pts} poin`;
+      } else {
+        scState.combo = 0;
+        AudioEngine.playWrong();
+        fb.className = 'py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm animate-pop bg-rose-100 text-rose-900 border border-rose-300';
+        fb.textContent = `❌ Jawaban tepat: ${item.options[item.answer]}`;
+      }
+
+      document.getElementById('scgame-combo').textContent = `🔥 ${scState.combo}x`;
+      document.getElementById('scgame-score').textContent = scState.score;
+
+      setTimeout(() => {
+        if (scState.index < scState.items.length - 1) {
+          scState.index++;
+          renderShortcutItem();
+        } else {
+          finishShortcutGame();
+        }
+      }, 750);
+    }
+
+    function finishShortcutGame() {
+      if (scState.timerId) clearInterval(scState.timerId);
+      document.getElementById('scgame-play-view').classList.add('hidden');
+      document.getElementById('scgame-end-view').classList.remove('hidden');
+
+      document.getElementById('scgame-final-points').textContent = scState.score;
+      document.getElementById('scgame-final-accuracy').textContent = `Ketepatan: ${scState.correct}/${scState.items.length} Skenario`;
+
+      const totalBest = Math.max(AppState.bestGameScore, gameState.score, scState.score);
+      if (totalBest > AppState.bestGameScore) {
+        AppState.bestGameScore = totalBest;
+        saveState();
+      }
+      if (scState.correct >= 6) {
+        AudioEngine.playFanfare();
+        launchConfetti();
+      }
+    }
+
+    /* =========================================================================
+       7. FORM REFLEKSI DIRI PESERTA DIDIK
+    ========================================================================= */
+    function selectRefleksiMood(level, label) {
+      AudioEngine.playClick();
+      AppState.selectedMood = { level, label };
+
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        const mLevel = parseInt(btn.getAttribute('data-mood'), 10);
+        if (mLevel === level) {
+          btn.className = 'mood-btn p-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 text-center font-extrabold text-xs flex flex-col items-center gap-1 transition-all';
+        } else {
+          btn.className = 'mood-btn p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-700 text-center font-bold text-xs flex flex-col items-center gap-1 transition-all';
+        }
+      });
+    }
+
+    function submitRefleksi(event) {
+      event.preventDefault();
+      AudioEngine.playCorrect();
+
+      const nama = document.getElementById('ref-nama').value.trim();
+      const kelas = document.getElementById('ref-kelas').value.trim();
+      const menarik = document.getElementById('ref-menarik').value.trim();
+      const lanjut = document.getElementById('ref-lanjut').value.trim();
+
+      AppState.refleksiData = {
+        nama,
+        kelas,
+        menarik,
+        lanjut,
+        mood: AppState.selectedMood
+      };
+
+      saveState();
+      renderRefleksiSummary();
+      showToast('Refleksi diri berhasil disimpan! 📝', 'success');
+    }
+
+    function renderRefleksiSummary() {
+      const data = AppState.refleksiData;
+      const card = document.getElementById('refleksi-summary-card');
+      if (!data || !card) return;
+
+      document.getElementById('ref-nama').value = data.nama || '';
+      document.getElementById('ref-kelas').value = data.kelas || '';
+      document.getElementById('ref-menarik').value = data.menarik || '';
+      document.getElementById('ref-lanjut').value = data.lanjut || '';
+      if (data.mood) {
+        selectRefleksiMood(data.mood.level, data.mood.label);
+      }
+
+      document.getElementById('card-ref-nama').textContent = data.nama;
+      document.getElementById('card-ref-kelas').textContent = data.kelas;
+      document.getElementById('card-ref-mood').textContent = data.mood ? data.mood.label : 'Sangat Paham';
+      document.getElementById('card-ref-menarik').textContent = data.menarik;
+
+      const lanjutWrap = document.getElementById('card-ref-lanjut-wrap');
+      if (data.lanjut) {
+        lanjutWrap.classList.remove('hidden');
+        document.getElementById('card-ref-lanjut').textContent = data.lanjut;
+      } else {
+        lanjutWrap.classList.add('hidden');
+      }
+
+      const doneCount = AppState.materiCompleted.filter(Boolean).length;
+      const quizText = AppState.bestQuizScore !== null ? `${AppState.bestQuizScore}%` : '-';
+      document.getElementById('card-ref-score-summary').textContent = `Skor Kuis: ${quizText} | Materi: ${doneCount}/4`;
+
+      card.classList.remove('hidden');
+    }
+
+    /* =========================================================================
+       8. ANIMASI KONFETI PERAYAAN (CANVAS 2D)
+    ========================================================================= */
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#0EA5E9', '#8B5CF6', '#F59E0B', '#10B981', '#EF4444', '#EC4899'];
+      const pieces = Array.from({ length: 90 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height,
+        w: 8 + Math.random() * 8,
+        h: 6 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: 2.5 + Math.random() * 4,
+        vx: (Math.random() - 0.5) * 3,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.15
+      }));
+
+      let frames = 0;
+      function draw() {
+        frames++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        if (frames < 140) {
+          requestAnimationFrame(draw);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      requestAnimationFrame(draw);
+    }
+
+    /* =========================================================================
+       9. INISIALISASI SAAT HALAMAN SELESAI DIMUAT
+    ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      initHero3D();
+      initMateri3D();
+      startQuiz();
+      renderFitbQuestions();
+      updateProgressUI();
+      renderRefleksiSummary();
+      navigateTo('beranda');
+      requestAnimationFrame(animateThreeLoop);
+    });
+
+    window.addEventListener('resize', () => {
+      resizeAllRenderers();
+    });
+  </script>
+</body>
+</html>
